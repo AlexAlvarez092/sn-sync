@@ -105,7 +105,7 @@ suite("snPushModifiedCommand", () => {
                 ],
                 findEntryByLocalPath: async () => undefined,
                 toWorkspaceRelativePath: () => "",
-                recordPullFiles: async () => undefined,
+                recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                 updateBaseHashes: async () => undefined,
               },
             );
@@ -133,7 +133,7 @@ suite("snPushModifiedCommand", () => {
         getModifiedCandidates: async () => [],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -166,7 +166,7 @@ suite("snPushModifiedCommand", () => {
         getModifiedCandidates: async () => [],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -218,7 +218,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -269,7 +269,7 @@ suite("snPushModifiedCommand", () => {
           })),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -320,7 +320,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -389,7 +389,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -451,7 +451,7 @@ suite("snPushModifiedCommand", () => {
           ],
           findEntryByLocalPath: async () => undefined,
           toWorkspaceRelativePath: () => "",
-          recordPullFiles: async () => undefined,
+          recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
           updateBaseHashes: async (_workspace, updates) => {
             updatedHashes.push(...updates.map((update) => update.baseHash));
           },
@@ -514,7 +514,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -583,7 +583,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async (_workspace, updates) => {
           updatedHashes.push(...updates.map((update) => update.baseHash));
         },
@@ -698,7 +698,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async (_workspace, updates) => {
           for (const update of updates) {
             updatedHashes.set(update.localPath, update.baseHash);
@@ -800,7 +800,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async (_workspace, updates) => {
           for (const update of updates) {
             updatedHashes.set(update.localPath, update.baseHash);
@@ -851,7 +851,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async (_workspace, updates) => {
           for (const update of updates) {
             updatedHashes.set(update.localPath, update.baseHash);
@@ -900,7 +900,7 @@ suite("snPushModifiedCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {

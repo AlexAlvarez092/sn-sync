@@ -84,6 +84,9 @@ Files are written to your workspace root, organised by table.
 {: .note }
 > After pulling, the sync index is updated with a baseline hash for each file. sn-sync uses this to detect changes when you push.
 
+{: .note }
+> If a record's name changes in ServiceNow after you've pulled it, the next pull automatically removes the old local file and its stale index entry — as long as you haven't edited that file locally since the last pull/push. If you have unpushed local edits, sn-sync keeps the old file untouched and shows a warning instead of discarding your changes.
+
 ---
 
 ## sn: push

@@ -392,6 +392,7 @@ suite("snPullBySysIdCommand", () => {
         updateBaseHashes: async () => undefined,
         recordPullFiles: async (_workspaceUri, updates) => {
           recordedUpdates.push(...updates);
+          return { cleanedLocalPaths: [], conflictedLocalPaths: [] };
         },
       },
     );
@@ -410,6 +411,95 @@ suite("snPullBySysIdCommand", () => {
     assert.deepStrictEqual(shownInfos, [
       `${SN_SYNC_MESSAGES.PULL_BY_SYS_ID_SUCCESS_PREFIX} 1 files from 1 records (script_includes).`,
     ]);
+  });
+
+  test("surfaces rename cleanup and conflict messages from the index service", async () => {
+    const shownInfos: string[] = [];
+
+    await runSnPullBySysIdCommand(
+      {
+        workspaceState: {
+          get: () => undefined,
+          update: async () => undefined,
+        },
+      } as unknown as vscode.ExtensionContext,
+      {
+        getSyncSettings: async () => [
+          {
+            folder: "script_includes",
+            table: "sys_script_include",
+            query: "active=true",
+            key: "api_name",
+            fields: [{ extension: "js", field_name: "script" }],
+          },
+        ],
+        getPreferences: async () => ({
+          rootDir: "app",
+          pull: { clearBeforePull: "ask" },
+        }),
+      } as unknown as never,
+      {
+        pullConfiguredScripts: async (
+          _context,
+          _workspaceUri,
+          _settings,
+          options,
+        ) => {
+          options?.onFileWritten?.({
+            settingFolder: "script_includes",
+            fileName: "new_si.js",
+            localPath: "app/script_includes/new_si.js",
+            table: "sys_script_include",
+            sysId: VALID_SYS_ID,
+            fieldName: "script",
+            baseHash: "sha256:abc",
+          });
+
+          return {
+            settings: 1,
+            records: 1,
+            files: 1,
+          };
+        },
+      },
+      {
+        getWorkspaceFolderUri: () =>
+          createTempWorkspaceUri("pull-by-sys-id-rename"),
+        showErrorMessage: async () => undefined,
+        showInformationMessage: async (message: string) => {
+          shownInfos.push(message);
+          return undefined;
+        },
+        showQuickPick: async (items) => items[0],
+        showInputBox: async () => `  ${VALID_SYS_ID}  `,
+        withProgress: async (_title, task) => task({ report: () => undefined }),
+      },
+      {
+        findEntryByLocalPath: async () => undefined,
+        toWorkspaceRelativePath: () => "",
+        getModifiedCandidates: async () => [],
+        updateBaseHashes: async () => undefined,
+        recordPullFiles: async () => ({
+          cleanedLocalPaths: ["app/script_includes/old_si.js"],
+          conflictedLocalPaths: ["app/script_includes/other_si.js"],
+        }),
+      },
+    );
+
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX} app/script_includes/old_si.js`,
+      ),
+    );
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX} app/script_includes/other_si.js`,
+      ),
+    );
   });
 
   test("uses batched pullRecordBySysId when available", async () => {
@@ -472,7 +562,7 @@ suite("snPullBySysIdCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
     );
@@ -601,6 +691,7 @@ suite("snPullBySysIdCommand", () => {
         updateBaseHashes: async () => undefined,
         recordPullFiles: async (_workspaceUri, updates) => {
           recordedUpdates.push(...updates);
+          return { cleanedLocalPaths: [], conflictedLocalPaths: [] };
         },
       },
     );

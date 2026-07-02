@@ -78,6 +78,16 @@ Implications:
 - Entries not returned by the current pull disappear from index state.
 - Reduces stale-entry drift and false modified detections.
 
+## Rename cleanup
+
+When `rootDir` is **not** cleared before pull (`clearBeforePull` = `keep`, or the user skips the `ask` prompt), a previously indexed record (same `table`/`sys_id`/`fieldName`) that now resolves to a different local path (its key/name field was renamed remotely) is reconciled automatically by `SnSyncIndexService`:
+
+- If the old local file is unmodified (`hash(oldFileContent) === entry.baseHash`), it is deleted and its stale index entry is removed. The user is informed via `SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX`.
+- If the old local file has unpushed local modifications, it is left untouched (no data loss) and the user is warned via `SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX` so the conflict can be resolved manually.
+- If the old local file is already missing on disk, the stale entry is silently dropped.
+
+When `clearBeforePull` = `delete`, `rootDir` is cleared first, so any orphaned file is already removed and this reconciliation has nothing to do.
+
 ## Pre-pull cleanup strategy
 
 Decision is implemented in shouldDeleteBeforePullAllFilesCommand:
@@ -90,6 +100,7 @@ Decision is implemented in shouldDeleteBeforePullAllFilesCommand:
 - Writes files under rootDir.
 - May delete existing rootDir content based on preference.
 - Replaces workspace sync index snapshot.
+- May delete an orphaned local file left behind by a remote rename when rootDir isn't cleared first (see Rename cleanup above).
 
 ## Error handling
 

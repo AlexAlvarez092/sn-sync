@@ -41,7 +41,7 @@ suite("snPushReportCommand", () => {
           getModifiedCandidates: async () => [],
           findEntryByLocalPath: async () => undefined,
           toWorkspaceRelativePath: () => "",
-          recordPullFiles: async () => undefined,
+          recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
           updateBaseHashes: async () => undefined,
         },
         {
@@ -84,7 +84,7 @@ suite("snPushReportCommand", () => {
         },
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -114,7 +114,7 @@ suite("snPushReportCommand", () => {
         getModifiedCandidates: async () => [],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -166,7 +166,7 @@ suite("snPushReportCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -268,7 +268,7 @@ suite("snPushReportCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -333,7 +333,7 @@ suite("snPushReportCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -400,7 +400,7 @@ suite("snPushReportCommand", () => {
         ],
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -519,7 +519,7 @@ suite("snPushReportCommand", () => {
                 ],
                 findEntryByLocalPath: async () => undefined,
                 toWorkspaceRelativePath: () => "",
-                recordPullFiles: async () => undefined,
+                recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                 updateBaseHashes: async () => undefined,
               },
               {

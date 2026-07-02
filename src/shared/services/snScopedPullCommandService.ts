@@ -11,7 +11,10 @@ import {
   ensureDirectoryExists,
 } from "@shared/services/snFolderService.js";
 import { resolvePreferences } from "@shared/services/snPreferencesService.js";
-import { createPullFileWrittenHandler } from "@shared/services/snPullProgressService.js";
+import {
+  createPullFileWrittenHandler,
+  reportPullRenameReconciliation,
+} from "@shared/services/snPullProgressService.js";
 import { resolveWorkspaceChildUri } from "@shared/services/snWorkspacePathService.js";
 import type { ExtensionConfigSetting } from "@shared/models/config.js";
 import type {
@@ -88,10 +91,11 @@ export async function runScopedPullWithIndex(args: {
         onFileWritten,
       });
 
-      await args.indexService.recordPullFiles(
+      const reconciliation = await args.indexService.recordPullFiles(
         args.workspaceFolderUri,
         indexUpdates,
       );
+      reportPullRenameReconciliation(args.runtime, reconciliation);
       progress.report({ increment: 100 });
 
       return summary;

@@ -28,7 +28,10 @@ import {
   ensureDirectoryExists,
 } from "@shared/services/snFolderService.js";
 import { resolvePreferences } from "@shared/services/snPreferencesService.js";
-import { createPullFileWrittenHandler } from "@shared/services/snPullProgressService.js";
+import {
+  createPullFileWrittenHandler,
+  reportPullRenameReconciliation,
+} from "@shared/services/snPullProgressService.js";
 import { resolveWorkspaceChildUri } from "@shared/services/snWorkspacePathService.js";
 
 export interface SnPullAllFilesRuntime
@@ -144,10 +147,11 @@ export async function runSnPullAllFilesCommand(
           throw new Error("Index service does not support replacePullSnapshot");
         }
 
-        await indexService.replacePullSnapshot(
+        const reconciliation = await indexService.replacePullSnapshot(
           workspaceFolderUri,
           indexUpdates,
         );
+        reportPullRenameReconciliation(runtime, reconciliation);
 
         return {
           settings: settings.length,

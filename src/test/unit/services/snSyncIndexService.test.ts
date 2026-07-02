@@ -418,6 +418,308 @@ suite("snSyncIndexService", () => {
   });
 
 
+  test("cleans up orphaned unmodified file and entry when a record is renamed", async () => {
+    const memento = createMemoryMemento();
+    const service = new SnSyncIndexService(memento);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const oldFilePath = path.join(
+        tempDir,
+        "src",
+        "script_includes",
+        "OldName.js",
+      );
+
+      await fs.mkdir(path.dirname(oldFilePath), { recursive: true });
+      await fs.writeFile(oldFilePath, "original content", "utf8");
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/OldName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("original content"),
+        },
+      ]);
+
+      const result = await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/NewName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("original content"),
+        },
+      ]);
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, [
+        "src/script_includes/OldName.js",
+      ]);
+      assert.deepStrictEqual(result.conflictedLocalPaths, []);
+
+      const oldEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/script_includes/OldName.js",
+      );
+      assert.strictEqual(oldEntry, undefined);
+
+      const newEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/script_includes/NewName.js",
+      );
+      assert.ok(newEntry);
+
+      await assert.rejects(fs.stat(oldFilePath));
+    });
+  });
+
+  test("keeps orphaned file and entry when a renamed record's old file has local modifications", async () => {
+    const memento = createMemoryMemento();
+    const service = new SnSyncIndexService(memento);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const oldFilePath = path.join(
+        tempDir,
+        "src",
+        "script_includes",
+        "OldName.js",
+      );
+
+      await fs.mkdir(path.dirname(oldFilePath), { recursive: true });
+      await fs.writeFile(oldFilePath, "original content", "utf8");
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/OldName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("original content"),
+        },
+      ]);
+
+      // Simulate unpushed local edits made after the pull.
+      await fs.writeFile(oldFilePath, "locally modified content", "utf8");
+
+      const result = await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/NewName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("original content"),
+        },
+      ]);
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, []);
+      assert.deepStrictEqual(result.conflictedLocalPaths, [
+        "src/script_includes/OldName.js",
+      ]);
+
+      const oldEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/script_includes/OldName.js",
+      );
+      assert.ok(oldEntry);
+
+      const newEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/script_includes/NewName.js",
+      );
+      assert.ok(newEntry);
+
+      const preservedContent = await fs.readFile(oldFilePath, "utf8");
+      assert.strictEqual(preservedContent, "locally modified content");
+    });
+  });
+
+  test("silently drops stale entry when a renamed record's old file no longer exists on disk", async () => {
+    const memento = createMemoryMemento();
+    const service = new SnSyncIndexService(memento);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/OldName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: "sha256:old",
+        },
+      ]);
+
+      // The old file was never written to disk (or was already removed).
+      const result = await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/script_includes/NewName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: "sha256:new",
+        },
+      ]);
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, []);
+      assert.deepStrictEqual(result.conflictedLocalPaths, []);
+
+      const oldEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/script_includes/OldName.js",
+      );
+      assert.strictEqual(oldEntry, undefined);
+    });
+  });
+
+  test("replacePullSnapshot cleans up orphaned unmodified file left by a rename", async () => {
+    const memento = createMemoryMemento();
+    const service = new SnSyncIndexService(memento);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const oldFilePath = path.join(tempDir, "src", "old.js");
+
+      await fs.mkdir(path.dirname(oldFilePath), { recursive: true });
+      await fs.writeFile(oldFilePath, "content", "utf8");
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/old.js",
+          table: "sys_script",
+          sysId: "same-id",
+          fieldName: "script",
+          baseHash: hashText("content"),
+        },
+      ]);
+
+      const result = await service.replacePullSnapshot(workspaceUri, [
+        {
+          localPath: "src/new.js",
+          table: "sys_script",
+          sysId: "same-id",
+          fieldName: "script",
+          baseHash: hashText("content"),
+        },
+      ]);
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, ["src/old.js"]);
+      await assert.rejects(fs.stat(oldFilePath));
+
+      const newEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/new.js",
+      );
+      assert.ok(newEntry);
+    });
+  });
+
+  test("replaceTableSnapshot cleans up orphaned unmodified file left by a rename within the same table", async () => {
+    const memento = createMemoryMemento();
+    const service = new SnSyncIndexService(memento);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const oldFilePath = path.join(tempDir, "src", "widgets", "w1.html");
+
+      await fs.mkdir(path.dirname(oldFilePath), { recursive: true });
+      await fs.writeFile(oldFilePath, "template", "utf8");
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/widgets/w1.html",
+          table: "sp_widget",
+          sysId: "same-id",
+          fieldName: "template",
+          baseHash: hashText("template"),
+        },
+      ]);
+
+      const result = await service.replaceTableSnapshot(
+        workspaceUri,
+        "sp_widget",
+        [
+          {
+            localPath: "src/widgets/w2.html",
+            table: "sp_widget",
+            sysId: "same-id",
+            fieldName: "template",
+            baseHash: hashText("template"),
+          },
+        ],
+      );
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, [
+        "src/widgets/w1.html",
+      ]);
+      await assert.rejects(fs.stat(oldFilePath));
+
+      const newEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/widgets/w2.html",
+      );
+      assert.ok(newEntry);
+    });
+  });
+
+  test("still cleans up the stale entry when deleting the orphaned file fails", async () => {
+    const memento = createMemoryMemento();
+    const failingFsApi = {
+      readFile: (uri: vscode.Uri) => vscode.workspace.fs.readFile(uri),
+      delete: async () => {
+        throw new Error("delete-failed");
+      },
+    } as unknown as typeof vscode.workspace.fs;
+    const service = new SnSyncIndexService(memento, failingFsApi);
+
+    await withTempDir("sn-sync-index-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const oldFilePath = path.join(tempDir, "src", "OldName.js");
+
+      await fs.mkdir(path.dirname(oldFilePath), { recursive: true });
+      await fs.writeFile(oldFilePath, "content", "utf8");
+
+      await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/OldName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("content"),
+        },
+      ]);
+
+      const result = await service.recordPullFiles(workspaceUri, [
+        {
+          localPath: "src/NewName.js",
+          table: "sys_script_include",
+          sysId: "abc123",
+          fieldName: "script",
+          baseHash: hashText("content"),
+        },
+      ]);
+
+      assert.deepStrictEqual(result.cleanedLocalPaths, ["src/OldName.js"]);
+
+      const oldEntry = await service.findEntryByLocalPath(
+        workspaceUri,
+        "src/OldName.js",
+      );
+      assert.strictEqual(oldEntry, undefined);
+
+      // The file itself remains on disk since the filesystem delete failed,
+      // but the stale index entry is still dropped.
+      const stillExists = await fs
+        .stat(oldFilePath)
+        .then(() => true)
+        .catch(() => false);
+      assert.strictEqual(stillExists, true);
+    });
+  });
+
   test("clearIndex removes all entries", async () => {
     const memento = createMemoryMemento();
     const service = new SnSyncIndexService(memento);

@@ -167,7 +167,7 @@ suite("snPullCurrentCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
     );
@@ -218,7 +218,7 @@ suite("snPullCurrentCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
     );
@@ -331,6 +331,7 @@ suite("snPullCurrentCommand", () => {
         getModifiedCandidates: async () => [],
         recordPullFiles: async (_workspaceUri, updates) => {
           recordedUpdates.push(...updates);
+          return { cleanedLocalPaths: [], conflictedLocalPaths: [] };
         },
         updateBaseHashes: async () => undefined,
       },
@@ -355,6 +356,113 @@ suite("snPullCurrentCommand", () => {
     assert.deepStrictEqual(shownInfos, [
       `${SN_SYNC_MESSAGES.PULL_CURRENT_SUCCESS_PREFIX} 1 files from 1 records (sp_widget/0123456789abcdef0123456789abcdef).`,
     ]);
+  });
+
+  test("surfaces rename cleanup and conflict messages from the index service", async () => {
+    const shownInfos: string[] = [];
+
+    await runSnPullCurrentCommand(
+      {
+        workspaceState: {
+          get: () => undefined,
+          update: async () => undefined,
+        },
+      } as unknown as vscode.ExtensionContext,
+      {
+        getSyncSettings: async () => [
+          {
+            folder: "widgets",
+            table: "sp_widget",
+            query: "active=true",
+            key: "id",
+            fields: [{ extension: "html", field_name: "template" }],
+          },
+        ],
+        getPreferences: async () => ({
+          rootDir: "src",
+          pull: { clearBeforePull: "ask" },
+        }),
+      } as unknown as never,
+      {
+        pullConfiguredScripts: async () => ({
+          settings: 1,
+          records: 1,
+          files: 1,
+        }),
+        pullRecordBySysId: async (
+          _context,
+          _workspaceUri,
+          _settings,
+          _table,
+          sysId,
+          options,
+        ) => {
+          options?.onFileWritten?.({
+            settingFolder: "widgets",
+            fileName: "widget.html",
+            localPath: "src/widgets/widget/widget.html",
+            table: "sp_widget",
+            sysId,
+            fieldName: "template",
+            baseHash: "sha256:abc",
+          });
+          return {
+            settings: 1,
+            records: 1,
+            files: 1,
+          };
+        },
+      },
+      {
+        getWorkspaceFolderUri: () =>
+          createTempWorkspaceUri("pull-current-rename"),
+        getCurrentTextEditor: () =>
+          ({
+            document: {
+              uri: vscode.Uri.file("/tmp/ws/src/widgets/widget/widget.html"),
+            },
+          }) as unknown as vscode.TextEditor,
+        showErrorMessage: async () => undefined,
+        showInformationMessage: async (message: string) => {
+          shownInfos.push(message);
+          return undefined;
+        },
+        createDirectory: async () => undefined,
+        withProgress: async (_title, task) => task({ report: () => undefined }),
+      },
+      {
+        findEntryByLocalPath: async () => ({
+          localPath: "src/widgets/widget/widget.html",
+          table: "sp_widget",
+          sysId: "0123456789abcdef0123456789abcdef",
+          fieldName: "template",
+          baseHash: "sha256:base",
+          updatedAt: "now",
+        }),
+        toWorkspaceRelativePath: () => "src/widgets/widget/widget.html",
+        getModifiedCandidates: async () => [],
+        recordPullFiles: async () => ({
+          cleanedLocalPaths: ["src/widgets/old-widget.html"],
+          conflictedLocalPaths: ["src/widgets/other-widget.html"],
+        }),
+        updateBaseHashes: async () => undefined,
+      },
+    );
+
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX} src/widgets/old-widget.html`,
+      ),
+    );
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX} src/widgets/other-widget.html`,
+      ),
+    );
   });
 
   test("falls back to pullConfiguredScripts when pullRecordBySysId is unavailable", async () => {
@@ -408,7 +516,7 @@ suite("snPullCurrentCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/widgets/widget/widget.html",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
     );
@@ -485,7 +593,7 @@ suite("snPullCurrentCommand", () => {
                   toWorkspaceRelativePath: () =>
                     "src/widgets/widget/widget.html",
                   getModifiedCandidates: async () => [],
-                  recordPullFiles: async () => undefined,
+                  recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                   updateBaseHashes: async () => undefined,
                 },
               );
@@ -553,7 +661,7 @@ suite("snPullCurrentCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/widgets/widget/widget.html",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
     );

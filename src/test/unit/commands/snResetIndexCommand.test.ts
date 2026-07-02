@@ -40,7 +40,7 @@ suite("snResetIndexCommand", () => {
         clearIndex: async () => {
           throw new Error("must-not-be-called");
         },
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -73,7 +73,7 @@ suite("snResetIndexCommand", () => {
         clearIndex: async () => {
           throw new Error("must-not-be-called");
         },
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -110,7 +110,7 @@ suite("snResetIndexCommand", () => {
           assert.strictEqual(receivedUri.toString(), workspaceUri.toString());
           clearCalls += 1;
         },
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -151,7 +151,7 @@ suite("snResetIndexCommand", () => {
         clearIndex: async () => {
           clearCalls += 1;
         },
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -189,7 +189,7 @@ suite("snResetIndexCommand", () => {
         clearIndex: async () => {
           throw new Error("clear-index-fail");
         },
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -223,7 +223,7 @@ suite("snResetIndexCommand", () => {
         },
       } as unknown as vscode.ExtensionContext,
       {
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
@@ -272,7 +272,7 @@ suite("snResetIndexCommand", () => {
                   } as unknown as vscode.ExtensionContext,
                   {
                     clearIndex: async () => undefined,
-                    recordPullFiles: async () => undefined,
+                    recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                     findEntryByLocalPath: async () => undefined,
                     toWorkspaceRelativePath: () => "",
                     getModifiedCandidates: async () => [],

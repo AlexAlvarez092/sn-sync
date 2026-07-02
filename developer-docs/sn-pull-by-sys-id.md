@@ -64,10 +64,19 @@ Execute a targeted pull for a single ServiceNow record (by sys_id), using a tabl
 - Performs partial index update (recordPullFiles), not full snapshot replacement.
 - Uses table-scoped batched pull logic when available (`pullRecordBySysId`).
 
+## Rename cleanup
+
+If the previously indexed record (same `table`/`sys_id`/`fieldName`) now resolves to a different local path (its key/name field was renamed remotely), `SnSyncIndexService` reconciles the old, now-orphaned file automatically:
+
+- If the old local file is unmodified (`hash(oldFileContent) === entry.baseHash`), it is deleted and its stale index entry is removed. The user is informed via `SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX`.
+- If the old local file has unpushed local modifications, it is left untouched (no data loss) and the user is warned via `SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX` so the conflict can be resolved manually.
+- If the old local file is already missing on disk, the stale entry is silently dropped.
+
 ## Side effects
 
 - Writes one or more local files related to the selected record.
 - Updates index entries for those written files.
+- May delete an orphaned local file left behind by a remote rename (see Rename cleanup above).
 
 ## Error and cancellation model
 

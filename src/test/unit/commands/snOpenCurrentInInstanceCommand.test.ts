@@ -106,7 +106,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -138,7 +138,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -172,7 +172,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -218,7 +218,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -264,7 +264,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {
@@ -311,7 +311,7 @@ suite("snOpenCurrentInInstanceCommand", () => {
         }),
         toWorkspaceRelativePath: () => "src/a.js",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
       },
       {

@@ -47,10 +47,19 @@ Pull the ServiceNow record associated with the current indexed file.
 
 This command performs incremental updates through `recordPullFiles` for files written during the command.
 
+## Rename cleanup
+
+If the previously indexed record (same `table`/`sys_id`/`fieldName`) now resolves to a different local path (its key/name field was renamed remotely), `SnSyncIndexService` reconciles the old, now-orphaned file automatically:
+
+- If the old local file is unmodified (`hash(oldFileContent) === entry.baseHash`), it is deleted and its stale index entry is removed. The user is informed via `SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX`.
+- If the old local file has unpushed local modifications, it is left untouched (no data loss) and the user is warned via `SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX` so the conflict can be resolved manually.
+- If the old local file is already missing on disk, the stale entry is silently dropped.
+
 ## Side effects
 
 - Writes local files for the current record context.
 - Updates index entries for those written files.
+- May delete an orphaned local file left behind by a remote rename (see Rename cleanup above).
 
 ## Direct dependencies
 

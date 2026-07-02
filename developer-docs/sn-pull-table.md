@@ -70,12 +70,23 @@ This command replaces index entries scoped to the selected table only (`replaceT
 
 Entries for other tables are preserved. Only entries belonging to the selected table are removed and rewritten with the files written during this run.
 
+## Rename cleanup
+
+When the selected table's destination folder is **not** cleared before pull (`clearBeforePull` = `keep`, or the user skips the `ask` prompt), a previously indexed record (same `table`/`sys_id`/`fieldName`) that now resolves to a different local path (its key/name field was renamed remotely) is reconciled automatically by `SnSyncIndexService`:
+
+- If the old local file is unmodified (`hash(oldFileContent) === entry.baseHash`), it is deleted and its stale index entry is removed. The user is informed via `SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX`.
+- If the old local file has unpushed local modifications, it is left untouched (no data loss) and the user is warned via `SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX` so the conflict can be resolved manually.
+- If the old local file is already missing on disk, the stale entry is silently dropped.
+
+When `clearBeforePull` = `delete`, the setting folder is cleared first, so any orphaned file is already removed and this reconciliation has nothing to do.
+
 ## Side effects
 
 - Creates `rootDir` if it does not exist.
 - Optionally clears the selected table's setting folders before pull (not `rootDir`) based on `pull.clearBeforePull`.
 - Writes local files for selected table records.
 - Replaces sync index entries for the selected table only (other tables' entries are preserved).
+- May delete an orphaned local file left behind by a remote rename when the folder isn't cleared first (see Rename cleanup above).
 
 ## Direct dependencies
 
