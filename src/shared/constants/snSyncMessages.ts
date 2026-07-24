@@ -92,6 +92,10 @@ export const SN_SYNC_MESSAGES = {
     "Failed to pull record by sys_id from ServiceNow:",
   PULL_DUPLICATE_OUTPUT_FILE_PREFIX:
     "Duplicate output file name detected in sync setting:",
+  PULL_RENAME_CLEANUP_PREFIX:
+    "sn-sync: removed orphaned file(s) left by a remote rename:",
+  PULL_RENAME_CONFLICT_PREFIX:
+    "sn-sync: kept local changes instead of deleting renamed record file(s) — resolve manually:",
   RESET_INDEX_SUCCESS: "sn-sync index reset completed.",
   RESET_INDEX_FAILED_PREFIX: "Failed to reset sn-sync index:",
   RESET_INDEX_CONFIRM_PROMPT: "This will clear the local sync index. Continue?",

@@ -266,10 +266,10 @@ suite("snPullAllFilesCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
         clearIndex: async () => undefined,
-        replacePullSnapshot: async () => undefined,
+        replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
       },
     );
 
@@ -353,10 +353,10 @@ suite("snPullAllFilesCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
         clearIndex: async () => undefined,
-        replacePullSnapshot: async () => undefined,
+        replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
       },
     );
 
@@ -413,10 +413,10 @@ suite("snPullAllFilesCommand", () => {
         findEntryByLocalPath: async () => undefined,
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
         updateBaseHashes: async () => undefined,
         clearIndex: async () => undefined,
-        replacePullSnapshot: async () => undefined,
+        replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
       },
     );
 
@@ -500,6 +500,7 @@ suite("snPullAllFilesCommand", () => {
         },
         replacePullSnapshot: async (_workspaceUri, updates) => {
           snapshotUpdates.push(...updates);
+          return { cleanedLocalPaths: [], conflictedLocalPaths: [] };
         },
       },
     );
@@ -513,6 +514,99 @@ suite("snPullAllFilesCommand", () => {
         baseHash: "sha256:abc",
       },
     ]);
+  });
+
+  test("surfaces rename cleanup and conflict messages from the index service", async () => {
+    const shownInfos: string[] = [];
+
+    await runSnPullAllFilesCommand(
+      {
+        workspaceState: {
+          get: () => undefined,
+          update: async () => undefined,
+        },
+      } as unknown as vscode.ExtensionContext,
+      {
+        getSyncSettings: async () => [
+          {
+            folder: "security_rules",
+            table: "sys_security_acl",
+            query: "active=true",
+            key: "name",
+            fields: [{ extension: "js", field_name: "script" }],
+          },
+        ],
+      } as unknown as never,
+      {
+        pullConfiguredScripts: async (
+          _context,
+          _workspaceUri,
+          _settings,
+          options,
+        ) => {
+          options?.onFileWritten?.({
+            settingFolder: "security_rules",
+            fileName: "acl.js",
+            localPath: "src/security_rules/acl.js",
+            table: "sys_security_acl",
+            sysId: "acl-1",
+            fieldName: "script",
+            baseHash: "sha256:abc",
+          });
+
+          return {
+            settings: 1,
+            records: 1,
+            files: 1,
+          };
+        },
+      },
+      {
+        getWorkspaceFolderUri: () =>
+          createTempWorkspaceUri("pull-all-files-rename"),
+        showErrorMessage: async () => undefined,
+        showInformationMessage: async (message: string) => {
+          shownInfos.push(message);
+          return undefined;
+        },
+        showWarningMessage: async () =>
+          SN_SYNC_MESSAGES.PULL_ALL_FILES_CLEAR_SRC_SKIP_ACTION,
+        readDirectory: async () => [],
+        delete: async () => undefined,
+        withProgress: async (_title, task) =>
+          task({
+            report: () => undefined,
+          }),
+      },
+      {
+        findEntryByLocalPath: async () => undefined,
+        toWorkspaceRelativePath: () => "",
+        getModifiedCandidates: async () => [],
+        updateBaseHashes: async () => undefined,
+        recordPullFiles: async () => {
+          throw new Error("must-not-be-called");
+        },
+        replacePullSnapshot: async () => ({
+          cleanedLocalPaths: ["src/security_rules/old-acl.js"],
+          conflictedLocalPaths: ["src/security_rules/other-acl.js"],
+        }),
+      },
+    );
+
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CLEANUP_PREFIX} src/security_rules/old-acl.js`,
+      ),
+    );
+    assert.ok(
+      shownInfos.some(
+        (message) =>
+          message ===
+          `${SN_SYNC_MESSAGES.PULL_RENAME_CONFLICT_PREFIX} src/security_rules/other-acl.js`,
+      ),
+    );
   });
 
   test("replaces snapshot with empty updates when pull writes no metadata", async () => {
@@ -587,6 +681,7 @@ suite("snPullAllFilesCommand", () => {
         replacePullSnapshot: async (_workspaceUri, updates) => {
           snapshotCalled = true;
           snapshotUpdates.push(...updates);
+          return { cleanedLocalPaths: [], conflictedLocalPaths: [] };
         },
       },
     );
@@ -726,7 +821,7 @@ suite("snPullAllFilesCommand", () => {
         toWorkspaceRelativePath: () => "",
         getModifiedCandidates: async () => [],
         updateBaseHashes: async () => undefined,
-        recordPullFiles: async () => undefined,
+        recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
       },
     );
 
@@ -932,10 +1027,10 @@ suite("snPullAllFilesCommand", () => {
                 findEntryByLocalPath: async () => undefined,
                 toWorkspaceRelativePath: () => "",
                 getModifiedCandidates: async () => [],
-                recordPullFiles: async () => undefined,
+                recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                 updateBaseHashes: async () => undefined,
                 clearIndex: async () => undefined,
-                replacePullSnapshot: async () => undefined,
+                replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
               },
             );
           },
@@ -1001,10 +1096,10 @@ suite("snPullAllFilesCommand", () => {
                   findEntryByLocalPath: async () => undefined,
                   toWorkspaceRelativePath: () => "",
                   getModifiedCandidates: async () => [],
-                  recordPullFiles: async () => undefined,
+                  recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                   updateBaseHashes: async () => undefined,
                   clearIndex: async () => undefined,
-                  replacePullSnapshot: async () => undefined,
+                  replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                 },
               );
             },
@@ -1066,10 +1161,10 @@ suite("snPullAllFilesCommand", () => {
                   findEntryByLocalPath: async () => undefined,
                   toWorkspaceRelativePath: () => "",
                   getModifiedCandidates: async () => [],
-                  recordPullFiles: async () => undefined,
+                  recordPullFiles: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                   updateBaseHashes: async () => undefined,
                   clearIndex: async () => undefined,
-                  replacePullSnapshot: async () => undefined,
+                  replacePullSnapshot: async () => ({ cleanedLocalPaths: [], conflictedLocalPaths: [] }),
                 },
               );
             },

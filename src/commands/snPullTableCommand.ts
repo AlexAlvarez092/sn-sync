@@ -27,7 +27,10 @@ import {
   ensureDirectoryExists,
 } from "@shared/services/snFolderService.js";
 import { resolvePreferences } from "@shared/services/snPreferencesService.js";
-import { createPullFileWrittenHandler } from "@shared/services/snPullProgressService.js";
+import {
+  createPullFileWrittenHandler,
+  reportPullRenameReconciliation,
+} from "@shared/services/snPullProgressService.js";
 import { resolveWorkspaceChildUri } from "@shared/services/snWorkspacePathService.js";
 import { defaultScopedPullWithProgress } from "@shared/services/snScopedPullCommandService.js";
 
@@ -189,11 +192,12 @@ export async function runSnPullTableCommand(
           throw new Error("Index service does not support replaceTableSnapshot");
         }
 
-        await indexService.replaceTableSnapshot(
+        const reconciliation = await indexService.replaceTableSnapshot(
           workspaceFolderUri,
           selected.table,
           indexUpdates,
         );
+        reportPullRenameReconciliation(runtime, reconciliation);
 
         progress.report({ increment: 100 });
 

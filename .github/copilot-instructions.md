@@ -296,3 +296,15 @@ Any implementation that changes user-visible behavior must update `docs/` **and*
 ### Track documentation as an explicit todo, never as an afterthought
 
 Documentation has been forgotten twice (PRs #90, #95). The root cause: it was never tracked as a todo item during planning. **Every time implementation todos are created, a documentation todo must be created alongside them.** The doc todo must be marked done before the first `git commit` that touches command logic. If the SQL todos list does not contain a doc item, the planning is incomplete — stop and add it before writing any code.
+
+### Watch for aliased objects used for bookkeeping vs. mutation
+
+In the rename-cleanup fix (issue #97), `SnSyncIndexService.recordPullFiles` originally passed `state.entries` itself as the "lookup" map used to detect renamed source entries, deleting matched keys from it purely for bookkeeping (to avoid reprocessing the same old entry twice). Because `lookupEntries` was the *same object reference* as `state.entries`, that bookkeeping deletion accidentally deleted the entry from `state` too — even in the "conflict, must keep the old entry" branch. **When a map is used only for internal bookkeeping (dedup/visited-tracking) alongside a map that holds real persisted state, always pass a separate copy (`{ ...state.entries }`) — never reuse the same reference for both purposes.** This bug was only caught while writing the conflict-preservation test, not during initial implementation or manual review.
+
+### vscode-test Electron download failures in this environment
+
+`npm test` / `npm run coverage` invoke `@vscode/test-electron`, which downloads a large (~264MB) VS Code build via Node's HTTPS client. This has repeatedly failed with `ECONNRESET`/`Error: aborted` in this sandbox, even though `curl -sSL` can fetch the same URL reliably in seconds. Workaround: download the zip manually with `curl -sSL <url> -o /tmp/vscode_test.zip`, extract with `ditto -x -k /tmp/vscode_test.zip .vscode-test/vscode-darwin-arm64-<version>/`, and create an empty `is-complete` marker file inside that directory (matching the convention of other cached versions already present). Repeat if the cache is cleared or the pinned VS Code version changes.
+
+### Coverage HTML can be parsed directly to find uncovered lines
+
+When `npm run coverage` reports fractional coverage (e.g. 99.97%) but the console summary doesn't say which lines, the generated `coverage/**/*.ts.html` report can be parsed with a regex on `<span class="cline-any cline-(\w+)">` — the Nth match corresponds to the Nth source line, and `cline-no` marks uncovered lines. This is faster than guessing from branch logic alone.
