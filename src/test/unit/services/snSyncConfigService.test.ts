@@ -2,7 +2,10 @@ import * as assert from "assert";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { SnSyncConfigService } from "@services/snSyncConfigService.js";
+import {
+  SnSyncConfigService,
+  SnSyncConfigValidationError,
+} from "@services/snSyncConfigService.js";
 import { SN_SYNC_PATHS } from "@shared/constants/snSyncConstants.js";
 import {
   assertJsonFileEquals,
@@ -169,6 +172,27 @@ suite("snSyncConfigService", () => {
     });
   });
 
+  test("initialize falls back to defaults when non-string instance and non-array settings are present alongside legacy auth fields", async () => {
+    await withTempDir("sn-sync-test-", async (tempDir) => {
+      const workspaceFolderUri = vscode.Uri.file(tempDir);
+      const service = new SnSyncConfigService();
+      const rcConfigPath = getRcConfigPath(tempDir);
+
+      await writeJsonFile(rcConfigPath, {
+        instance: 12345,
+        auth: { bearer: "token123" },
+        settings: "not-an-array",
+      });
+
+      await service.initialize(workspaceFolderUri);
+
+      await assertJsonFileEquals(rcConfigPath, {
+        instance: "",
+        settings: [],
+      });
+    });
+  });
+
   test("setInstanceName recovers from malformed rc json", async () => {
     await withTempDir("sn-sync-test-", async (tempDir) => {
       const workspaceFolderUri = vscode.Uri.file(tempDir);
@@ -254,58 +278,22 @@ suite("snSyncConfigService", () => {
     });
   });
 
-  test("getSyncSettings ignores invalid settings and malformed json", async () => {
+  test("getSyncSettings ignores individual invalid field entries but keeps the setting when valid fields remain unique", async () => {
     await withTempDir("sn-sync-test-", async (tempDir) => {
       const workspaceFolderUri = vscode.Uri.file(tempDir);
       const service = new SnSyncConfigService();
       const rcConfigPath = getRcConfigPath(tempDir);
 
       await writeJsonFile(rcConfigPath, {
+        instance: "",
         settings: [
-          {
-            folder: "security_rules",
-            table: "sys_security_acl",
-            query: "active=true",
-            key: "name",
-            fields: "not-array",
-          },
-          {
-            folder: "security_rules",
-            table: "sys_security_acl",
-            query: 123,
-            key: "name",
-            fields: [
-              {
-                extension: "",
-                field_name: "script",
-              },
-              {
-                extension: "js",
-                field_name: "script",
-              },
-            ],
-          },
-          {
-            folder: "",
-            table: "sys_script",
-            query: "",
-            key: "name",
-            fields: [],
-          },
           {
             folder: "widgets",
             table: "sp_widget",
-            query: "active=true",
             key: "id",
             fields: [
-              {
-                extension: "client.js",
-                field_name: "client_script",
-              },
-              {
-                extension: "CLIENT.js",
-                field_name: "script",
-              },
+              { extension: "", field_name: "script" },
+              { extension: "js", field_name: "client_script" },
             ],
           },
         ],
@@ -315,23 +303,160 @@ suite("snSyncConfigService", () => {
 
       assert.deepStrictEqual(settings, [
         {
-          folder: "security_rules",
-          table: "sys_security_acl",
+          folder: "widgets",
+          table: "sp_widget",
           query: "",
-          key: "name",
-          fields: [
-            {
-              extension: "js",
-              field_name: "script",
-            },
-          ],
+          key: "id",
+          fields: [{ extension: "js", field_name: "client_script" }],
         },
       ]);
+    });
+  });
+
+  test("getSyncSettings returns empty array when rc json is malformed", async () => {
+    await withTempDir("sn-sync-test-", async (tempDir) => {
+      const workspaceFolderUri = vscode.Uri.file(tempDir);
+      const service = new SnSyncConfigService();
+      const rcConfigPath = getRcConfigPath(tempDir);
 
       await fs.writeFile(rcConfigPath, "not-json", "utf-8");
       const malformedSettings =
         await service.getSyncSettings(workspaceFolderUri);
       assert.deepStrictEqual(malformedSettings, []);
+    });
+  });
+
+  test("initialize ignores rc content that parses to a non-object JSON value", async () => {
+    await withTempDir("sn-sync-test-", async (tempDir) => {
+      const workspaceFolderUri = vscode.Uri.file(tempDir);
+      const service = new SnSyncConfigService();
+      const rcConfigPath = getRcConfigPath(tempDir);
+
+      await fs.writeFile(rcConfigPath, "[]", "utf-8");
+
+      await service.initialize(workspaceFolderUri);
+
+      const content = await fs.readFile(rcConfigPath, "utf-8");
+      assert.strictEqual(content, "[]");
+    });
+  });
+
+  test("getSyncSettings throws SnSyncConfigValidationError for invalid settings without rewriting .snsyncrc", async () => {
+    await withTempDir("sn-sync-test-", async (tempDir) => {
+      const workspaceFolderUri = vscode.Uri.file(tempDir);
+      const service = new SnSyncConfigService();
+      const rcConfigPath = getRcConfigPath(tempDir);
+
+      const rawSettings = [
+        {
+          folder: "security_rules",
+          table: "sys_security_acl",
+          query: "active=true",
+          key: "name",
+          fields: "not-array",
+        },
+        {
+          folder: "",
+          table: "sys_script",
+          query: "",
+          key: "name",
+          fields: [{ extension: "js", field_name: "script" }],
+        },
+        {
+          folder: "no_table_folder",
+          table: "",
+          query: "",
+          key: "name",
+          fields: [{ extension: "js", field_name: "script" }],
+        },
+        {
+          folder: "no_key_folder",
+          table: "no_key_table",
+          query: "",
+          key: "",
+          fields: [{ extension: "js", field_name: "script" }],
+        },
+        {
+          folder: "",
+          table: "",
+          query: "",
+          key: "name",
+          fields: [{ extension: "js", field_name: "script" }],
+        },
+        {
+          folder: "widgets",
+          table: "sys_dictionary",
+          query: "active=true",
+          key: "name",
+          fields: [
+            { extension: "txt", field_name: "a" },
+            { extension: "txt", field_name: "b" },
+            { extension: "txt", field_name: "c" },
+          ],
+        },
+      ];
+
+      await writeJsonFile(rcConfigPath, {
+        settings: rawSettings,
+      });
+
+      await assert.rejects(
+        service.getSyncSettings(workspaceFolderUri),
+        (error: unknown) => {
+          assert.ok(error instanceof SnSyncConfigValidationError);
+          assert.strictEqual(error.issues.length, 6);
+
+          assert.strictEqual(error.issues[0].table, "sys_security_acl");
+          assert.match(error.issues[0].reason, /no valid "fields" entries/);
+
+          assert.strictEqual(error.issues[1].table, "sys_script");
+          assert.match(error.issues[1].reason, /missing required "folder"/);
+
+          assert.strictEqual(error.issues[2].folder, "no_table_folder");
+          assert.strictEqual(error.issues[2].table, undefined);
+          assert.match(error.issues[2].reason, /missing required "table"/);
+
+          assert.strictEqual(error.issues[3].folder, "no_key_folder");
+          assert.strictEqual(error.issues[3].table, "no_key_table");
+          assert.match(error.issues[3].reason, /missing required "key"/);
+
+          assert.strictEqual(error.issues[4].folder, undefined);
+          assert.strictEqual(error.issues[4].table, undefined);
+          assert.match(error.issues[4].reason, /missing required "folder"/);
+
+          assert.strictEqual(error.issues[5].folder, "widgets");
+          assert.strictEqual(error.issues[5].table, "sys_dictionary");
+          assert.match(
+            error.issues[5].reason,
+            /duplicate output file names would be generated for key "name" \(extensions: txt, txt, txt\)/,
+          );
+
+          assert.match(
+            error.message,
+            /Invalid sync setting in \.snsyncrc for table "sys_script"/,
+          );
+          assert.match(
+            error.message,
+            /Invalid sync setting in \.snsyncrc for folder "no_table_folder"/,
+          );
+          assert.match(
+            error.message,
+            /Invalid sync setting in \.snsyncrc for an unnamed sync setting/,
+          );
+          assert.match(
+            error.message,
+            /Invalid sync setting in \.snsyncrc for table "sys_dictionary"/,
+          );
+
+          return true;
+        },
+      );
+
+      // Invalid entries must remain untouched on disk — never silently
+      // rewritten or dropped from .snsyncrc (see #99).
+      await assertJsonFileEquals(rcConfigPath, {
+        settings: rawSettings,
+      });
     });
   });
 

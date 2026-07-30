@@ -94,6 +94,26 @@ The diagnostics channel logs structured entries with the error code, command, ca
 
 ---
 
+### Invalid `.snsyncrc` setting blocks pull commands
+
+**Cause:** A `settings` entry in `.snsyncrc` is invalid — for example it is missing `folder`, `table`, or `key`, has no valid `fields`, or defines multiple `fields` that share the same `extension` (which would generate duplicate output file names for the same record).
+
+sn-sync never silently rewrites or removes invalid entries from `.snsyncrc`. Instead, pull commands (`pull all files`, `pull table`, `pull by sys_id`, `pull current`) fail fast with an error identifying the problematic setting.
+
+Example error:
+
+```
+Invalid sync setting in .snsyncrc for table "sys_dictionary": duplicate output file names would be generated for key "name" (extensions: txt, txt, txt). Give each field a unique "extension" so pulled files do not overwrite each other.
+```
+
+**Fix:**
+
+1. Open `.snsyncrc` and find the setting identified in the error (by `folder` and/or `table`).
+2. Fix the reported problem — for example give each `fields` entry a unique `extension`, or add the missing `folder`/`table`/`key` value.
+3. Save the file and re-run the pull command.
+
+---
+
 ### OAuth token expired / refresh fails
 
 **Fix:**

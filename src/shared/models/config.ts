@@ -28,6 +28,12 @@ export interface ExtensionConfigSetting {
   subDirPattern?: string;
 }
 
+export interface SnSyncSettingValidationIssue {
+  folder?: string;
+  table?: string;
+  reason: string;
+}
+
 export interface InstanceConfig {
   instance: string;
 }
