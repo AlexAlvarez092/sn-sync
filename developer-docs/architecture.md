@@ -154,9 +154,18 @@ Current shared runtime helpers:
 - getWorkspaceFolderOrShowError: standard workspace precondition and NO_WORKSPACE message.
 - withNotificationProgress: consistent notification progress UI across commands.
 - runWithCommandStatus: immediate status-bar command execution feedback with per-command message and debounce.
-- registerCommandWithStatus: shared command registration helper that wraps `runWithCommandStatus` and pushes disposables to subscriptions; command modules use this to avoid repeated registration boilerplate.
+- registerCommandWithStatus: shared command registration helper that wraps `runWithCommandStatus` and pushes disposables to subscriptions; command modules use this to avoid repeated registration boilerplate. It also enforces a process-wide execution lock (see below).
 - showPrefixedCommandError: standardized prefixed command error output.
 - runScopeDispatcherCommand: common quick-pick scope dispatch for orchestrator commands.
+
+## Global command execution lock
+
+All sn-sync commands are registered via `registerCommandWithStatus`, which enforces a single process-wide lock shared by every command (push, pull, reset, auth, help, etc.), not just repeated invocations of the same command:
+
+- A module-level in-flight flag is set before `task()` runs and cleared in a `finally` block, so it is released even if the task throws.
+- If a command is invoked while the flag is already set, the invocation is rejected immediately: no queueing, no silent delay. The user sees `SN_SYNC_MESSAGES.COMMAND_ALREADY_RUNNING` via `vscode.window.showWarningMessage`, and the blocked invocation's `task()` never runs.
+- This prevents concurrent reads/writes to `SnSyncIndexService` state and concurrent local file writes when two different sn-sync commands (e.g. push and pull) would otherwise race.
+- The lock lives entirely inside `registerCommandWithStatus`; individual command files do not implement any locking logic themselves.
 
 ## Error strategy
 

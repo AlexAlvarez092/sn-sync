@@ -2,9 +2,11 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import {
   defaultBaseRuntime,
+  registerCommandWithStatus,
   runWithCommandStatus,
   showPrefixedCommandError,
 } from "@shared/services/snCommandRuntime.js";
+import { SN_SYNC_MESSAGES } from "@shared/constants/snSyncConstants.js";
 
 suite("snCommandRuntime", () => {
   test("resolves workspace from active editor when available", () => {
@@ -197,4 +199,143 @@ suite("snCommandRuntime", () => {
       "$(sync~spin) sn-sync: running command...",
     ]);
   });
+
+  test("registerCommandWithStatus blocks a second command while the first is running", async () => {
+    const windowObject = vscode.window as unknown as {
+      showWarningMessage: (message: string) => Thenable<string | undefined>;
+    };
+    const originalShowWarningMessage = windowObject.showWarningMessage;
+    const warnings: string[] = [];
+    windowObject.showWarningMessage = ((message: string) => {
+      warnings.push(message);
+      return Promise.resolve(undefined);
+    }) as typeof windowObject.showWarningMessage;
+
+    let firstRunCount = 0;
+    let secondRunCount = 0;
+
+    try {
+      const [firstCallback, secondCallback] = withCapturedRegisterCommand(
+        2,
+        () => {
+          registerCommandWithStatus({
+            context: fakeContext(),
+            commandId: "sn-sync.test.concurrent-first",
+            task: async () => {
+              firstRunCount += 1;
+              await new Promise((resolve) => setTimeout(resolve, 30));
+            },
+          });
+
+          registerCommandWithStatus({
+            context: fakeContext(),
+            commandId: "sn-sync.test.concurrent-second",
+            task: async () => {
+              secondRunCount += 1;
+            },
+          });
+        },
+      );
+
+      const firstExecution = Promise.resolve(firstCallback());
+      // Give the first command time to acquire the lock before the second fires.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      await secondCallback();
+      await firstExecution;
+    } finally {
+      windowObject.showWarningMessage = originalShowWarningMessage;
+    }
+
+    assert.strictEqual(firstRunCount, 1);
+    assert.strictEqual(secondRunCount, 0);
+    assert.deepStrictEqual(warnings, [SN_SYNC_MESSAGES.COMMAND_ALREADY_RUNNING]);
+  });
+
+  test("registerCommandWithStatus releases the lock after a command finishes successfully", async () => {
+    let runCount = 0;
+
+    const [callback] = withCapturedRegisterCommand(1, () => {
+      registerCommandWithStatus({
+        context: fakeContext(),
+        commandId: "sn-sync.test.lock-release-success",
+        task: async () => {
+          runCount += 1;
+        },
+      });
+    });
+
+    await callback();
+    await callback();
+
+    assert.strictEqual(runCount, 2);
+  });
+
+  test("registerCommandWithStatus releases the lock after a command throws", async () => {
+    let runCount = 0;
+
+    const [callback] = withCapturedRegisterCommand(1, () => {
+      registerCommandWithStatus({
+        context: fakeContext(),
+        commandId: "sn-sync.test.lock-release-failure",
+        task: async () => {
+          runCount += 1;
+          if (runCount === 1) {
+            throw new Error("boom");
+          }
+        },
+      });
+    });
+
+    await assert.rejects(Promise.resolve(callback()), /boom/);
+    // A second invocation must run (not be blocked), proving the lock was
+    // released even though the first invocation threw.
+    await callback();
+
+    assert.strictEqual(runCount, 2);
+  });
 });
+
+function fakeContext(): vscode.ExtensionContext {
+  return {
+    subscriptions: [] as vscode.Disposable[],
+  } as unknown as vscode.ExtensionContext;
+}
+
+/**
+ * Patches vscode.commands.registerCommand for the duration of `run()` so
+ * that registration callbacks are captured directly instead of routed
+ * through the real VS Code command-dispatch RPC layer. This lets tests
+ * invoke the callback synchronously and observe rejections without the
+ * extension host's own error handling/logging interfering with assertions.
+ */
+function withCapturedRegisterCommand(
+  expectedCount: number,
+  run: () => void,
+): Array<() => unknown> {
+  const commandsObject = vscode.commands as unknown as {
+    registerCommand: (
+      command: string,
+      callback: (...args: unknown[]) => unknown,
+    ) => vscode.Disposable;
+  };
+  const originalRegisterCommand = commandsObject.registerCommand;
+  const callbacks: Array<() => unknown> = [];
+
+  commandsObject.registerCommand = (
+    _command: string,
+    callback: (...args: unknown[]) => unknown,
+  ) => {
+    callbacks.push(callback);
+    return new vscode.Disposable(() => undefined);
+  };
+
+  try {
+    run();
+  } finally {
+    commandsObject.registerCommand = originalRegisterCommand;
+  }
+
+  assert.strictEqual(callbacks.length, expectedCount);
+  return callbacks;
+}
