@@ -2,9 +2,11 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import {
   defaultBaseRuntime,
+  registerCommandWithStatus,
   runWithCommandStatus,
   showPrefixedCommandError,
 } from "@shared/services/snCommandRuntime.js";
+import { SN_SYNC_MESSAGES } from "@shared/constants/snSyncConstants.js";
 
 suite("snCommandRuntime", () => {
   test("resolves workspace from active editor when available", () => {
@@ -196,5 +198,122 @@ suite("snCommandRuntime", () => {
     assert.deepStrictEqual(shownMessages, [
       "$(sync~spin) sn-sync: running command...",
     ]);
+  });
+
+  test("registerCommandWithStatus blocks a second command while the first is running", async () => {
+    const windowObject = vscode.window as unknown as {
+      showWarningMessage: (message: string) => Thenable<string | undefined>;
+    };
+    const originalShowWarningMessage = windowObject.showWarningMessage;
+    const warnings: string[] = [];
+    windowObject.showWarningMessage = ((message: string) => {
+      warnings.push(message);
+      return Promise.resolve(undefined);
+    }) as typeof windowObject.showWarningMessage;
+
+    const context = {
+      subscriptions: [] as vscode.Disposable[],
+    } as unknown as vscode.ExtensionContext;
+
+    let firstRunCount = 0;
+    let secondRunCount = 0;
+
+    registerCommandWithStatus({
+      context,
+      commandId: "sn-sync.test.concurrent-first",
+      task: async () => {
+        firstRunCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      },
+    });
+
+    registerCommandWithStatus({
+      context,
+      commandId: "sn-sync.test.concurrent-second",
+      task: async () => {
+        secondRunCount += 1;
+      },
+    });
+
+    try {
+      const firstExecution = vscode.commands.executeCommand(
+        "sn-sync.test.concurrent-first",
+      );
+      // Give the first command time to acquire the lock before the second fires.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      await vscode.commands.executeCommand(
+        "sn-sync.test.concurrent-second",
+      );
+      await firstExecution;
+    } finally {
+      windowObject.showWarningMessage = originalShowWarningMessage;
+      context.subscriptions.forEach((disposable) => disposable.dispose());
+    }
+
+    assert.strictEqual(firstRunCount, 1);
+    assert.strictEqual(secondRunCount, 0);
+    assert.deepStrictEqual(warnings, [SN_SYNC_MESSAGES.COMMAND_ALREADY_RUNNING]);
+  });
+
+  test("registerCommandWithStatus releases the lock after a command finishes successfully", async () => {
+    const context = {
+      subscriptions: [] as vscode.Disposable[],
+    } as unknown as vscode.ExtensionContext;
+
+    let runCount = 0;
+
+    registerCommandWithStatus({
+      context,
+      commandId: "sn-sync.test.lock-release-success",
+      task: async () => {
+        runCount += 1;
+      },
+    });
+
+    try {
+      await vscode.commands.executeCommand(
+        "sn-sync.test.lock-release-success",
+      );
+      await vscode.commands.executeCommand(
+        "sn-sync.test.lock-release-success",
+      );
+    } finally {
+      context.subscriptions.forEach((disposable) => disposable.dispose());
+    }
+
+    assert.strictEqual(runCount, 2);
+  });
+
+  test("registerCommandWithStatus releases the lock after a command throws", async () => {
+    const context = {
+      subscriptions: [] as vscode.Disposable[],
+    } as unknown as vscode.ExtensionContext;
+
+    let runCount = 0;
+
+    registerCommandWithStatus({
+      context,
+      commandId: "sn-sync.test.lock-release-failure",
+      task: async () => {
+        runCount += 1;
+        throw new Error("boom");
+      },
+    });
+
+    try {
+      await assert.rejects(
+        Promise.resolve(
+          vscode.commands.executeCommand("sn-sync.test.lock-release-failure"),
+        ),
+      );
+      await vscode.commands.executeCommand(
+        "sn-sync.test.lock-release-failure",
+      );
+    } finally {
+      context.subscriptions.forEach((disposable) => disposable.dispose());
+    }
+
+    assert.strictEqual(runCount, 2);
   });
 });

@@ -66,15 +66,32 @@ export function runWithCommandStatus<T>(
     });
 }
 
+// Process-wide lock shared by every sn-sync command registered via
+// `registerCommandWithStatus`. Only one sn-sync command may run at a time,
+// regardless of which command it is, to avoid concurrent reads/writes to
+// the sync index and local files.
+let isSnSyncCommandRunning = false;
+
 export function registerCommandWithStatus(
   options: RegisterCommandWithStatusOptions,
 ): void {
-  const disposable = vscode.commands.registerCommand(options.commandId, () =>
-    runWithCommandStatus(options.task, {
+  const disposable = vscode.commands.registerCommand(options.commandId, () => {
+    if (isSnSyncCommandRunning) {
+      void vscode.window.showWarningMessage(
+        SN_SYNC_MESSAGES.COMMAND_ALREADY_RUNNING,
+      );
+      return Promise.resolve();
+    }
+
+    isSnSyncCommandRunning = true;
+
+    return runWithCommandStatus(options.task, {
       message: options.message,
       debounceMs: options.debounceMs,
-    }),
-  );
+    }).finally(() => {
+      isSnSyncCommandRunning = false;
+    });
+  });
 
   options.context.subscriptions.push(disposable);
 }
