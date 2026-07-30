@@ -5,14 +5,49 @@ import {
   type InstanceConfig,
   type SnPullClearBeforePull,
   type SnSyncResolvedPreferences,
+  type SnSyncSettingValidationIssue,
 } from "@shared/models/config.js";
-import { SN_SYNC_DEFAULTS } from "@shared/constants/snSyncConstants.js";
+import {
+  SN_SYNC_DEFAULTS,
+  SN_SYNC_PATHS,
+} from "@shared/constants/snSyncConstants.js";
 import { ensureJsonFile } from "@shared/services/jsonFileService.js";
 import { getSnSyncPaths } from "@shared/services/snSyncPathService.js";
 import { normalizeOptionalString } from "@shared/services/snStringService.js";
 
 interface SnSyncRcConfig extends InstanceConfig {
   settings: ExtensionConfigSetting[];
+}
+
+// Only these top-level keys are allowed to persist in .snsyncrc. Anything
+// else (for example legacy auth fields such as `auth`/`instanceUrl`) is
+// stripped for security reasons. `settings` itself is never rewritten here —
+// see SnSyncConfigValidationError for how invalid entries are reported
+// instead of silently dropped.
+const ALLOWED_RC_KEYS = new Set(["instance", "settings"]);
+
+export class SnSyncConfigValidationError extends Error {
+  public readonly issues: SnSyncSettingValidationIssue[];
+
+  constructor(issues: SnSyncSettingValidationIssue[]) {
+    super(
+      issues.map((issue) => formatValidationIssueMessage(issue)).join("\n"),
+    );
+    this.name = "SnSyncConfigValidationError";
+    this.issues = issues;
+  }
+}
+
+function formatValidationIssueMessage(
+  issue: SnSyncSettingValidationIssue,
+): string {
+  const location = issue.table
+    ? `for table "${issue.table}"`
+    : issue.folder
+      ? `for folder "${issue.folder}"`
+      : "for an unnamed sync setting";
+
+  return `Invalid sync setting in ${SN_SYNC_PATHS.RC_FILE} ${location}: ${issue.reason}`;
 }
 
 export class SnSyncConfigService {
@@ -24,8 +59,47 @@ export class SnSyncConfigService {
       settings: SN_SYNC_DEFAULTS.SETTINGS,
     } satisfies SnSyncRcConfig);
 
-    // Enforce security policy by stripping legacy auth fields from rc files.
-    const sanitizedConfig = await this.readConfig(rcConfigUri);
+    await this.sanitizeLegacyAuthFields(rcConfigUri);
+  }
+
+  // Enforce security policy by stripping legacy auth fields (and any other
+  // unrecognized top-level keys) from rc files. This never touches or
+  // rewrites `settings` — invalid setting entries are reported to the user
+  // instead of being silently normalized away (see #99).
+  private async sanitizeLegacyAuthFields(
+    rcConfigUri: vscode.Uri,
+  ): Promise<void> {
+    let raw: Record<string, unknown>;
+
+    try {
+      const fileContent = await vscode.workspace.fs.readFile(rcConfigUri);
+      raw = JSON.parse(new TextDecoder().decode(fileContent)) as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      return;
+    }
+
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return;
+    }
+
+    const hasDisallowedKeys = Object.keys(raw).some(
+      (key) => !ALLOWED_RC_KEYS.has(key),
+    );
+
+    if (!hasDisallowedKeys) {
+      return;
+    }
+
+    const sanitizedConfig: SnSyncRcConfig = {
+      instance: typeof raw.instance === "string" ? raw.instance : "",
+      settings: Array.isArray(raw.settings)
+        ? (raw.settings as ExtensionConfigSetting[])
+        : [],
+    };
+
     await this.writeConfig(rcConfigUri, sanitizedConfig);
   }
 
@@ -94,6 +168,9 @@ export class SnSyncConfigService {
     return instanceName;
   }
 
+  // Validates every raw setting entry and throws SnSyncConfigValidationError
+  // if any entry is invalid, instead of silently dropping it. Callers (pull
+  // commands) must fail fast and surface the error to the user — see #99.
   public async getSyncSettings(
     workspaceFolderUri: vscode.Uri,
   ): Promise<ExtensionConfigSetting[]> {
@@ -102,9 +179,24 @@ export class SnSyncConfigService {
     const { rcConfigUri } = getSnSyncPaths(workspaceFolderUri);
     const config = await this.readConfig(rcConfigUri);
 
-    return config.settings
-      .map((setting) => this.normalizeSyncSetting(setting))
-      .filter((setting): setting is ExtensionConfigSetting => Boolean(setting));
+    const settings: ExtensionConfigSetting[] = [];
+    const issues: SnSyncSettingValidationIssue[] = [];
+
+    for (const rawSetting of config.settings) {
+      const result = this.validateSyncSetting(rawSetting);
+
+      if ("issue" in result) {
+        issues.push(result.issue);
+      } else {
+        settings.push(result.setting);
+      }
+    }
+
+    if (issues.length > 0) {
+      throw new SnSyncConfigValidationError(issues);
+    }
+
+    return settings;
   }
 
   private async readConfig(rcConfigUri: vscode.Uri): Promise<SnSyncRcConfig> {
@@ -116,15 +208,7 @@ export class SnSyncConfigService {
 
       return {
         instance: parsed.instance ?? "",
-        settings: Array.isArray(parsed.settings)
-          ? parsed.settings
-              .map((setting) =>
-                this.normalizeSyncSetting(setting as ExtensionConfigSetting),
-              )
-              .filter((setting): setting is ExtensionConfigSetting =>
-                Boolean(setting),
-              )
-          : [],
+        settings: Array.isArray(parsed.settings) ? parsed.settings : [],
       };
     } catch {
       return {
@@ -144,33 +228,81 @@ export class SnSyncConfigService {
     );
   }
 
-  private normalizeSyncSetting(
+  private validateSyncSetting(
     setting: ExtensionConfigSetting,
-  ): ExtensionConfigSetting | undefined {
-    const folder = this.normalizeString(setting.folder);
-    const table = this.normalizeString(setting.table);
-    const query = this.normalizeString(setting.query, true);
-    const key = this.normalizeString(setting.key);
-    const fields = this.normalizeSyncFields(setting.fields);
-    const subDirPattern = this.normalizeString(setting.subDirPattern, true);
+  ):
+    | { setting: ExtensionConfigSetting }
+    | { issue: SnSyncSettingValidationIssue } {
+    const folder = this.normalizeString(setting?.folder);
+    const table = this.normalizeString(setting?.table);
+    const query = this.normalizeString(setting?.query, true);
+    const key = this.normalizeString(setting?.key);
+    const fields = this.normalizeSyncFields(setting?.fields);
+    const subDirPattern = this.normalizeString(setting?.subDirPattern, true);
 
-    if (
-      !folder ||
-      !table ||
-      key === undefined ||
-      fields.length === 0 ||
-      this.hasDuplicateFieldExtensions(fields)
-    ) {
-      return undefined;
+    if (!folder) {
+      return {
+        issue: {
+          table,
+          reason:
+            'missing required "folder" value. Add a non-empty "folder" to this setting.',
+        },
+      };
+    }
+
+    if (!table) {
+      return {
+        issue: {
+          folder,
+          reason:
+            'missing required "table" value. Add a non-empty "table" to this setting.',
+        },
+      };
+    }
+
+    if (key === undefined) {
+      return {
+        issue: {
+          folder,
+          table,
+          reason:
+            'missing required "key" value. Add a non-empty "key" (the field used to name output files) to this setting.',
+        },
+      };
+    }
+
+    if (fields.length === 0) {
+      return {
+        issue: {
+          folder,
+          table,
+          reason:
+            'no valid "fields" entries were found. Each entry needs a non-empty "extension" and "field_name".',
+        },
+      };
+    }
+
+    if (this.hasDuplicateFieldExtensions(fields)) {
+      return {
+        issue: {
+          folder,
+          table,
+          reason: `duplicate output file names would be generated for key "${key}" (extensions: ${fields
+            .map((field) => field.extension)
+            .join(", ")}). Give each field a unique "extension" so pulled files do not overwrite each other.`,
+        },
+      };
     }
 
     return {
-      folder,
-      table,
-      query: query ?? "",
-      key,
-      fields,
-      ...(subDirPattern ? { subDirPattern } : {}),
+      setting: {
+        folder,
+        table,
+        query: query ?? "",
+        key,
+        fields,
+        ...(subDirPattern ? { subDirPattern } : {}),
+      },
     };
   }
 

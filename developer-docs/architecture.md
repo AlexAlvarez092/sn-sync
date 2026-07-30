@@ -229,7 +229,12 @@ Configuration security strategy:
 
 - `.snsyncrc` is non-sensitive and stores only instance selector + sync settings.
 - Auth data is persisted in Secret Storage.
-- SnSyncConfigService.initialize sanitizes legacy auth fields from `.snsyncrc`.
+- SnSyncConfigService.initialize sanitizes legacy auth fields (and any other unrecognized top-level keys) from `.snsyncrc`. This never touches or rewrites `settings` — invalid entries are reported to the user, not silently dropped (see below).
+
+Sync settings validation strategy:
+
+- SnSyncConfigService.getSyncSettings validates every raw `settings` entry from `.snsyncrc` (required `folder`/`table`/`key`, at least one valid `fields` entry, and no duplicate `fields[].extension` values that would cause pulled files to overwrite each other for the same record).
+- Invalid entries are never silently dropped or rewritten to disk. If any entry is invalid, `getSyncSettings` throws `SnSyncConfigValidationError` (with a `folder`/`table`/reason per issue), and pull commands (`pull all files`, `pull table`, `pull by sys_id`, `pull current`) fail fast and surface the error via the normal command error path (category `validation`) instead of running with a partial/altered config.
 
 ## Key shared building blocks
 
