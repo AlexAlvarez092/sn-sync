@@ -48,6 +48,9 @@ export class SnSyncConfigService {
           this.normalizePullClearBeforePull(
             vscodeConfig.get<string>("pull.clearBeforePull"),
           ) ?? SN_SYNC_DEFAULTS.CLEAR_BEFORE_PULL,
+        skipEmptyFields:
+          vscodeConfig.get<boolean>("pull.skipEmptyFields") ??
+          SN_SYNC_DEFAULTS.SKIP_EMPTY_FIELDS,
       },
       auth: {
         allowCustomHosts:

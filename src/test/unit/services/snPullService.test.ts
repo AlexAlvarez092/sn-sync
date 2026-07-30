@@ -399,6 +399,139 @@ suite("snPullService", () => {
     });
   });
 
+  test("skipEmptyFields skips writing files and the onFileWritten callback for empty field content", async () => {
+    await withTempDir("sn-sync-pull-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const writtenEvents: Array<{ fieldName?: string }> = [];
+
+      const service = new SnPullService(
+        {
+          resolveConnectionAuth: async () => ({
+            instanceName: "dev",
+            instanceUrl: "https://dev.service-now.com",
+            username: "admin",
+            password: "secret",
+          }),
+        } as unknown as never,
+        (async (): Promise<Response> => {
+          return {
+            ok: true,
+            json: async () => ({
+              result: [
+                { name: "Empty Rule", script: "", sys_id: "abc123" },
+                { name: "Filled Rule", script: "answer=true;", sys_id: "def456" },
+              ],
+            }),
+          } as Response;
+        }) as typeof fetch,
+      );
+
+      const summary = await service.pullConfiguredScripts(
+        {} as vscode.ExtensionContext,
+        workspaceUri,
+        [
+          {
+            folder: "security_rules",
+            table: "sys_security_acl",
+            query: "active=true",
+            key: "name",
+            fields: [{ extension: "js", field_name: "script" }],
+          },
+        ],
+        {
+          skipEmptyFields: true,
+          onFileWritten: (event) => {
+            writtenEvents.push({ fieldName: event.fieldName });
+          },
+        },
+      );
+
+      assert.deepStrictEqual(summary, {
+        settings: 1,
+        records: 2,
+        files: 1,
+      });
+
+      assert.deepStrictEqual(writtenEvents, [{ fieldName: "script" }]);
+
+      await assert.rejects(
+        fs.readFile(
+          path.join(tempDir, "src", "security_rules", "Empty Rule.js"),
+          "utf-8",
+        ),
+      );
+
+      assert.strictEqual(
+        await fs.readFile(
+          path.join(tempDir, "src", "security_rules", "Filled Rule.js"),
+          "utf-8",
+        ),
+        "answer=true;",
+      );
+    });
+  });
+
+  test("skipEmptyFields false (default) still writes empty field content", async () => {
+    await withTempDir("sn-sync-pull-", async (tempDir) => {
+      const workspaceUri = vscode.Uri.file(tempDir);
+      const writtenEvents: Array<{ fieldName?: string }> = [];
+
+      const service = new SnPullService(
+        {
+          resolveConnectionAuth: async () => ({
+            instanceName: "dev",
+            instanceUrl: "https://dev.service-now.com",
+            username: "admin",
+            password: "secret",
+          }),
+        } as unknown as never,
+        (async (): Promise<Response> => {
+          return {
+            ok: true,
+            json: async () => ({
+              result: [{ name: "Empty Rule", script: "", sys_id: "abc123" }],
+            }),
+          } as Response;
+        }) as typeof fetch,
+      );
+
+      const summary = await service.pullConfiguredScripts(
+        {} as vscode.ExtensionContext,
+        workspaceUri,
+        [
+          {
+            folder: "security_rules",
+            table: "sys_security_acl",
+            query: "active=true",
+            key: "name",
+            fields: [{ extension: "js", field_name: "script" }],
+          },
+        ],
+        {
+          onFileWritten: (event) => {
+            writtenEvents.push({ fieldName: event.fieldName });
+          },
+        },
+      );
+
+      assert.deepStrictEqual(summary, {
+        settings: 1,
+        records: 1,
+        files: 1,
+      });
+
+      assert.deepStrictEqual(writtenEvents, [{ fieldName: "script" }]);
+
+      assert.strictEqual(
+        await fs.readFile(
+          path.join(tempDir, "src", "security_rules", "Empty Rule.js"),
+          "utf-8",
+        ),
+        "",
+      );
+    });
+  });
+
   test("preserves exact remote field content and baseHash when whitespace is present", async () => {
     await withTempDir("sn-sync-pull-", async (tempDir) => {
       const workspaceUri = vscode.Uri.file(tempDir);

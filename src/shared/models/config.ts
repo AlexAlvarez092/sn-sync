@@ -9,6 +9,7 @@ export interface SnSyncResolvedPreferences {
   rootDir: string;
   pull: {
     clearBeforePull: SnPullClearBeforePull;
+    skipEmptyFields: boolean;
   };
   auth: SnSyncResolvedAuthPreferences;
 }

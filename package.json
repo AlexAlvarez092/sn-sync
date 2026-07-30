@@ -46,6 +46,11 @@
           "default": "ask",
           "description": "Controls whether sn-sync asks, deletes, or keeps local files before pull commands."
         },
+        "sn-sync.pull.skipEmptyFields": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip writing a local file for a pulled field when its ServiceNow content is empty, instead of creating a 0-byte file."
+        },
         "sn-sync.auth.allowCustomHosts": {
           "type": "boolean",
           "default": false,

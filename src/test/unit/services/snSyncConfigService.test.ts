@@ -377,6 +377,10 @@ suite("snSyncConfigService", () => {
               return "delete" as T;
             }
 
+            if (key === "pull.skipEmptyFields") {
+              return true as T;
+            }
+
             return undefined as T;
           },
         }) as unknown as vscode.WorkspaceConfiguration;
@@ -388,6 +392,7 @@ suite("snSyncConfigService", () => {
           rootDir: "app",
           pull: {
             clearBeforePull: "delete",
+            skipEmptyFields: true,
           },
           auth: {
             allowCustomHosts: false,
@@ -445,6 +450,7 @@ suite("snSyncConfigService", () => {
           rootDir: "src-global",
           pull: {
             clearBeforePull: "ask",
+            skipEmptyFields: false,
           },
           auth: {
             allowCustomHosts: false,
@@ -486,6 +492,7 @@ suite("snSyncConfigService", () => {
           rootDir: "src",
           pull: {
             clearBeforePull: "ask",
+            skipEmptyFields: false,
           },
           auth: {
             allowCustomHosts: false,

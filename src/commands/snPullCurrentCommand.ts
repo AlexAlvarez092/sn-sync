@@ -90,7 +90,7 @@ export async function runSnPullCurrentCommand(
       runtime,
       configService,
       indexService,
-      runPull: async ({ settings, rootDir, onFileWritten }) =>
+      runPull: async ({ settings, rootDir, skipEmptyFields, onFileWritten }) =>
         pullService.pullRecordBySysId
           ? pullService.pullRecordBySysId(
               context,
@@ -100,6 +100,7 @@ export async function runSnPullCurrentCommand(
               entry.sysId,
               {
                 rootDir,
+                skipEmptyFields,
                 onFileWritten,
               },
             )
@@ -114,6 +115,7 @@ export async function runSnPullCurrentCommand(
                 })),
               {
                 rootDir,
+                skipEmptyFields,
                 onFileWritten,
               },
             ),

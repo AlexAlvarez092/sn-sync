@@ -316,3 +316,7 @@ While debugging the ENOENT above, copying a binary to a fake `Electron` filename
 ### Coverage HTML can be parsed directly to find uncovered lines
 
 When `npm run coverage` reports fractional coverage (e.g. 99.97%) but the console summary doesn't say which lines, the generated `coverage/**/*.ts.html` report can be parsed with a regex on `<span class="cline-any cline-(\w+)">` — the Nth match corresponds to the Nth source line, and `cline-no` marks uncovered lines. This is faster than guessing from branch logic alone.
+
+### Threading a new boolean preference through multiple pull entry points
+
+Issue #101 (`sn-sync.pull.skipEmptyFields`) required touching 4 pull commands, a shared scoped-pull helper (`snScopedPullCommandService.ts`), and the full preference-resolution chain (`config.ts` → `snSyncDefaults.ts` → `snSyncConfigService.ts` → `snPreferencesService.ts`). When adding a new preference, follow the exact shape of an existing sibling preference (here, `clearBeforePull`) end-to-end rather than guessing which files need it — grep for the sibling field name across `src/` first to get the full list of touch points. Also note: changing `writeRecordFiles`'s return value from a fixed "intended field count" to an actual "written file count" was a deliberate, backward-compatible semantics change (skipped fields no longer count towards `SnPullSummary.files`) — confirm downstream consumers only rely on record-level success flags, not the exact file count, before making such a change.

@@ -44,6 +44,7 @@ export interface SnPullProgressEvent {
 export interface SnPullOptions {
   onFileWritten?: (event: SnPullProgressEvent) => void | Promise<void>;
   rootDir?: string;
+  skipEmptyFields?: boolean;
 }
 
 export interface SnPullServiceApi {
@@ -326,6 +327,7 @@ export class SnPullService implements SnPullServiceApi {
     await vscode.workspace.fs.createDirectory(targetDirUri);
 
     const seenOutputFileNames = new Set<string>();
+    let writtenFiles = 0;
 
     for (const field of setting.fields) {
       const safeExtension = getWorkspacePathSegments({
@@ -343,6 +345,13 @@ export class SnPullService implements SnPullServiceApi {
 
       seenOutputFileNames.add(comparableFileName);
 
+      const content =
+        this.normalizeRecordValue(record[field.field_name], true) ?? "";
+
+      if (options?.skipEmptyFields && content === "") {
+        continue;
+      }
+
       const fileUri = resolveWorkspaceChildUri(workspaceFolderUri, [
         ...baseFragments,
         {
@@ -350,8 +359,6 @@ export class SnPullService implements SnPullServiceApi {
           label: "file name",
         },
       ]);
-      const content =
-        this.normalizeRecordValue(record[field.field_name], true) ?? "";
 
       await vscode.workspace.fs.writeFile(
         fileUri,
@@ -371,9 +378,11 @@ export class SnPullService implements SnPullServiceApi {
         fieldName: field.field_name,
         baseHash: hashText(content),
       });
+
+      writtenFiles += 1;
     }
 
-    return setting.fields.length;
+    return writtenFiles;
   }
 
   private resolveSubDirParts(

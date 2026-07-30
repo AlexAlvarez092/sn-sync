@@ -21,6 +21,12 @@ Pull records for one configured table only, without running a full pull.
 3. User selects one table from configured settings.
 4. Valid connection auth is available.
 
+## Relevant configuration
+
+- sn-sync.rootDir
+- sn-sync.pull.clearBeforePull (ask | delete | keep)
+- sn-sync.pull.skipEmptyFields (boolean, default `false`) — when `true`, `SnPullService` skips writing a local file (and the corresponding index entry) for any field whose ServiceNow content resolves to an empty string.
+
 ## Step-by-step logic
 
 1. Resolve `workspaceFolderUri`.
@@ -87,6 +93,7 @@ When `clearBeforePull` = `delete`, the setting folder is cleared first, so any o
 - Writes local files for selected table records.
 - Replaces sync index entries for the selected table only (other tables' entries are preserved).
 - May delete an orphaned local file left behind by a remote rename when the folder isn't cleared first (see Rename cleanup above).
+- When `sn-sync.pull.skipEmptyFields` is enabled, fields with empty ServiceNow content are not written to disk and are not added to the index snapshot.
 
 ## Direct dependencies
 
