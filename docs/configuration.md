@@ -66,6 +66,7 @@ These settings are configured in VS Code (`Cmd+,` / `Ctrl+,` or `settings.json`)
 |---------|---------|-------------|
 | `sn-sync.rootDir` | _(workspace root)_ | Override the root directory where pulled files are saved |
 | `sn-sync.pull.clearBeforePull` | `false` | Delete the pull destination folder contents before each pull |
+| `sn-sync.pull.skipEmptyFields` | `false` | Skip writing a local file for a pulled field when its ServiceNow content is empty, instead of creating a 0-byte file |
 
 ### Status bar
 

@@ -24,6 +24,11 @@ Execute a targeted pull for a single ServiceNow record (by sys_id), using a tabl
 2. Sync configuration contains at least one setting.
 3. Valid connection auth is available.
 
+## Relevant configuration
+
+- sn-sync.rootDir
+- sn-sync.pull.skipEmptyFields (boolean, default `false`) — when `true`, `SnPullService` skips writing a local file (and the corresponding index entry) for any field whose ServiceNow content resolves to an empty string.
+
 ## Step-by-step logic
 
 1. Resolve workspaceFolderUri.
@@ -77,6 +82,7 @@ If the previously indexed record (same `table`/`sys_id`/`fieldName`) now resolve
 - Writes one or more local files related to the selected record.
 - Updates index entries for those written files.
 - May delete an orphaned local file left behind by a remote rename (see Rename cleanup above).
+- When `sn-sync.pull.skipEmptyFields` is enabled, fields with empty ServiceNow content are not written to disk and are not added to the index.
 
 ## Error and cancellation model
 

@@ -175,6 +175,7 @@ export async function runSnPullTableCommand(
               selected.table,
               {
                 rootDir: preferences.rootDir,
+                skipEmptyFields: preferences.pull.skipEmptyFields,
                 onFileWritten,
               },
             )
@@ -184,6 +185,7 @@ export async function runSnPullTableCommand(
               settingsForTable,
               {
                 rootDir: preferences.rootDir,
+                skipEmptyFields: preferences.pull.skipEmptyFields,
                 onFileWritten,
               },
             );

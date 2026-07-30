@@ -43,6 +43,7 @@ export async function runScopedPullWithIndex(args: {
   runPull: (params: {
     settings: ExtensionConfigSetting[];
     rootDir: string;
+    skipEmptyFields: boolean;
     onFileWritten: (event: SnPullProgressEvent) => void | Promise<void>;
   }) => Promise<SnPullSummary>;
 }): Promise<SnPullSummary | undefined> {
@@ -88,6 +89,7 @@ export async function runScopedPullWithIndex(args: {
       const summary = await args.runPull({
         settings,
         rootDir: preferences.rootDir,
+        skipEmptyFields: preferences.pull.skipEmptyFields,
         onFileWritten,
       });
 

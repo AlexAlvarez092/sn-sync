@@ -6,6 +6,7 @@ import type {
 export const SN_SYNC_DEFAULTS = {
   ROOT_DIR: "src",
   CLEAR_BEFORE_PULL: "ask" as SnPullClearBeforePull,
+  SKIP_EMPTY_FIELDS: false,
   AUTH_ALLOW_CUSTOM_HOSTS: false,
   AUTH_CUSTOM_HOSTS: [] as string[],
   SETTINGS: [

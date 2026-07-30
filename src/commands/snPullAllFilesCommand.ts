@@ -130,6 +130,7 @@ export async function runSnPullAllFilesCommand(
             [setting],
             {
               rootDir: preferences.rootDir,
+              skipEmptyFields: preferences.pull.skipEmptyFields,
               onFileWritten,
             },
           );

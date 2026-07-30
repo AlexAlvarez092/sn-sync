@@ -29,6 +29,7 @@ Download configured records/scripts from ServiceNow into the local filesystem an
 
 - sn-sync.rootDir
 - sn-sync.pull.clearBeforePull (ask | delete | keep)
+- sn-sync.pull.skipEmptyFields (boolean, default `false`) — when `true`, `SnPullService` skips writing a local file (and the corresponding index entry) for any field whose ServiceNow content resolves to an empty string.
 
 Note:
 
@@ -101,6 +102,7 @@ Decision is implemented in shouldDeleteBeforePullAllFilesCommand:
 - May delete existing rootDir content based on preference.
 - Replaces workspace sync index snapshot.
 - May delete an orphaned local file left behind by a remote rename when rootDir isn't cleared first (see Rename cleanup above).
+- When `sn-sync.pull.skipEmptyFields` is enabled, fields with empty ServiceNow content are not written to disk and are not added to the index snapshot.
 
 ## Error handling
 

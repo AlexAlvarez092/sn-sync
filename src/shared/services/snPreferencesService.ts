@@ -15,6 +15,7 @@ export async function resolvePreferences(
     rootDir: SN_SYNC_DEFAULTS.ROOT_DIR,
     pull: {
       clearBeforePull: SN_SYNC_DEFAULTS.CLEAR_BEFORE_PULL,
+      skipEmptyFields: SN_SYNC_DEFAULTS.SKIP_EMPTY_FIELDS,
     },
     auth: {
       allowCustomHosts: SN_SYNC_DEFAULTS.AUTH_ALLOW_CUSTOM_HOSTS,
