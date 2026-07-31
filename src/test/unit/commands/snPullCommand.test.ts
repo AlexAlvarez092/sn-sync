@@ -232,6 +232,14 @@ suite("snPullCommand", () => {
 
     assert.deepStrictEqual(executedCommands, [SN_SYNC_COMMANDS.PULL_ALL_FILES]);
   });
+
+  // Regression coverage for #111: the tests above only assert that the right
+  // command *string* was passed to a mocked executeCommand — they never
+  // verify that string is genuinely wired up by extension.ts's activation.
+  // See src/test/unit/extension.test.ts for a dedicated regression test that
+  // calls the real activate() function directly (with registerCommand
+  // patched) and asserts every SN_SYNC_COMMANDS.PULL_* id used here is
+  // actually registered by production code.
 });
 
 function withPatchedRegisterCommand(run: () => void): void {

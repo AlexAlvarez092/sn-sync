@@ -201,6 +201,12 @@ suite("snCommandRuntime", () => {
   });
 
   test("registerCommandWithStatus blocks a second command while the first is running", async () => {
+    // Regression coverage for #111: this test previously captured the
+    // registration callbacks directly (bypassing the real
+    // vscode.commands.executeCommand dispatch), so it never exercised the
+    // actual RPC/dispatch path the lock relies on in production. It now
+    // registers both commands for real and drives them through
+    // vscode.commands.executeCommand.
     const windowObject = vscode.window as unknown as {
       showWarningMessage: (message: string) => Thenable<string | undefined>;
     };
@@ -213,38 +219,39 @@ suite("snCommandRuntime", () => {
 
     let firstRunCount = 0;
     let secondRunCount = 0;
+    const disposables: vscode.Disposable[] = [];
 
     try {
-      const [firstCallback, secondCallback] = withCapturedRegisterCommand(
-        2,
-        () => {
-          registerCommandWithStatus({
-            context: fakeContext(),
-            commandId: "sn-sync.test.concurrent-first",
-            task: async () => {
-              firstRunCount += 1;
-              await new Promise((resolve) => setTimeout(resolve, 30));
-            },
-          });
-
-          registerCommandWithStatus({
-            context: fakeContext(),
-            commandId: "sn-sync.test.concurrent-second",
-            task: async () => {
-              secondRunCount += 1;
-            },
-          });
+      registerCommandWithStatus({
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
+        commandId: "sn-sync.test.concurrent-first",
+        task: async () => {
+          firstRunCount += 1;
+          await new Promise((resolve) => setTimeout(resolve, 30));
         },
-      );
+      });
 
-      const firstExecution = Promise.resolve(firstCallback());
+      registerCommandWithStatus({
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
+        commandId: "sn-sync.test.concurrent-second",
+        task: async () => {
+          secondRunCount += 1;
+        },
+      });
+
+      const firstExecution = vscode.commands.executeCommand(
+        "sn-sync.test.concurrent-first",
+      );
       // Give the first command time to acquire the lock before the second fires.
       await new Promise((resolve) => setTimeout(resolve, 5));
 
-      await secondCallback();
+      await vscode.commands.executeCommand("sn-sync.test.concurrent-second");
       await firstExecution;
     } finally {
       windowObject.showWarningMessage = originalShowWarningMessage;
+      for (const disposable of disposables) {
+        disposable.dispose();
+      }
     }
 
     assert.strictEqual(firstRunCount, 1);
@@ -254,29 +261,35 @@ suite("snCommandRuntime", () => {
 
   test("registerCommandWithStatus releases the lock after a command finishes successfully", async () => {
     let runCount = 0;
+    const disposables: vscode.Disposable[] = [];
 
-    const [callback] = withCapturedRegisterCommand(1, () => {
+    try {
       registerCommandWithStatus({
-        context: fakeContext(),
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
         commandId: "sn-sync.test.lock-release-success",
         task: async () => {
           runCount += 1;
         },
       });
-    });
 
-    await callback();
-    await callback();
+      await vscode.commands.executeCommand("sn-sync.test.lock-release-success");
+      await vscode.commands.executeCommand("sn-sync.test.lock-release-success");
+    } finally {
+      for (const disposable of disposables) {
+        disposable.dispose();
+      }
+    }
 
     assert.strictEqual(runCount, 2);
   });
 
   test("registerCommandWithStatus releases the lock after a command throws", async () => {
     let runCount = 0;
+    const disposables: vscode.Disposable[] = [];
 
-    const [callback] = withCapturedRegisterCommand(1, () => {
+    try {
       registerCommandWithStatus({
-        context: fakeContext(),
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
         commandId: "sn-sync.test.lock-release-failure",
         task: async () => {
           runCount += 1;
@@ -285,12 +298,21 @@ suite("snCommandRuntime", () => {
           }
         },
       });
-    });
 
-    await assert.rejects(Promise.resolve(callback()), /boom/);
-    // A second invocation must run (not be blocked), proving the lock was
-    // released even though the first invocation threw.
-    await callback();
+      await assert.rejects(
+        Promise.resolve(
+          vscode.commands.executeCommand("sn-sync.test.lock-release-failure"),
+        ),
+        /boom/,
+      );
+      // A second invocation must run (not be blocked), proving the lock was
+      // released even though the first invocation threw.
+      await vscode.commands.executeCommand("sn-sync.test.lock-release-failure");
+    } finally {
+      for (const disposable of disposables) {
+        disposable.dispose();
+      }
+    }
 
     assert.strictEqual(runCount, 2);
   });
@@ -347,46 +369,3 @@ suite("snCommandRuntime", () => {
   });
 });
 
-function fakeContext(): vscode.ExtensionContext {
-  return {
-    subscriptions: [] as vscode.Disposable[],
-  } as unknown as vscode.ExtensionContext;
-}
-
-/**
- * Patches vscode.commands.registerCommand for the duration of `run()` so
- * that registration callbacks are captured directly instead of routed
- * through the real VS Code command-dispatch RPC layer. This lets tests
- * invoke the callback synchronously and observe rejections without the
- * extension host's own error handling/logging interfering with assertions.
- */
-function withCapturedRegisterCommand(
-  expectedCount: number,
-  run: () => void,
-): Array<() => unknown> {
-  const commandsObject = vscode.commands as unknown as {
-    registerCommand: (
-      command: string,
-      callback: (...args: unknown[]) => unknown,
-    ) => vscode.Disposable;
-  };
-  const originalRegisterCommand = commandsObject.registerCommand;
-  const callbacks: Array<() => unknown> = [];
-
-  commandsObject.registerCommand = (
-    _command: string,
-    callback: (...args: unknown[]) => unknown,
-  ) => {
-    callbacks.push(callback);
-    return new vscode.Disposable(() => undefined);
-  };
-
-  try {
-    run();
-  } finally {
-    commandsObject.registerCommand = originalRegisterCommand;
-  }
-
-  assert.strictEqual(callbacks.length, expectedCount);
-  return callbacks;
-}

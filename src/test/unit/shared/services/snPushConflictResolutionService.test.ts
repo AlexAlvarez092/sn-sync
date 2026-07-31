@@ -5,6 +5,7 @@ import {
   formatConflictSummary,
   resolvePushConflictInteractive,
 } from "@shared/services/snPushConflictResolutionService.js";
+import { SN_SYNC_PUSH_CONFLICT_UI } from "@shared/constants/snSyncConstants.js";
 
 suite("snPushConflictResolutionService", () => {
   test("formats conflict list with truncation above 5", () => {
@@ -59,7 +60,7 @@ suite("snPushConflictResolutionService", () => {
     await withPatchedConflictUi(
       {
         showQuickPick: async () => ({ value: "discardLocal" }),
-        showWarningMessage: async () => "Discard local",
+        showWarningMessage: async () => SN_SYNC_PUSH_CONFLICT_UI.DISCARD_CONFIRM_ACTION,
       },
       async () => {
         const result = await resolvePushConflictInteractive({
@@ -151,7 +152,10 @@ suite("snPushConflictResolutionService", () => {
       },
     );
 
-    assert.deepStrictEqual(capturedLabels, ["Overwrite remote", "Discard local"]);
+    assert.deepStrictEqual(capturedLabels, [
+      SN_SYNC_PUSH_CONFLICT_UI.OVERWRITE_LABEL,
+      SN_SYNC_PUSH_CONFLICT_UI.DISCARD_LABEL,
+    ]);
   });
 });
 
