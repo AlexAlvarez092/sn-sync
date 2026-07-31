@@ -68,6 +68,16 @@ These settings are configured in VS Code (`Cmd+,` / `Ctrl+,` or `settings.json`)
 | `sn-sync.pull.clearBeforePull` | `false` | Delete the pull destination folder contents before each pull |
 | `sn-sync.pull.skipEmptyFields` | `false` | Skip writing a local file for a pulled field when its ServiceNow content is empty, instead of creating a 0-byte file |
 
+### Auth
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `sn-sync.auth.allowCustomHosts` | `false` | Allow non-ServiceNow hosts for instance URL validation. Disabled by default for security |
+| `sn-sync.auth.customHosts` | `[]` | Exact custom hostnames allowed when `sn-sync.auth.allowCustomHosts` is enabled (for example: `sn.company.com`) |
+
+{: .warning }
+> Only enable `sn-sync.auth.allowCustomHosts` if you connect to a ServiceNow instance behind a custom domain. It relaxes the host validation that otherwise restricts auth to `*.service-now.com`.
+
 ### Status bar
 
 The status bar gives you one-click access to common commands without opening the Command Palette.

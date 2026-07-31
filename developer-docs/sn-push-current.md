@@ -10,8 +10,7 @@ Push exactly the active editor file to ServiceNow with remote baseline verificat
 
 ## Default shortcut
 
-- macOS: `cmd+alt+u`
-- Windows/Linux: `ctrl+alt+u`
+`ctrl+shift+c ctrl+shift+up` (same combination on all platforms, including macOS).
 
 ## Execution feedback
 

@@ -10,8 +10,7 @@ Push all locally modified indexed files as a batch, resolve conflicts per file i
 
 ## Default shortcut
 
-- macOS: `cmd+alt+shift+u`
-- Windows/Linux: `ctrl+alt+shift+u`
+None. Use the Command Palette.
 
 ## High-level strategy
 

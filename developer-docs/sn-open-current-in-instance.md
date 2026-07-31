@@ -10,8 +10,7 @@ Open the active indexed file directly as its ServiceNow record in your browser.
 
 ## Default shortcut
 
-- macOS: cmd+alt+o
-- Windows/Linux: ctrl+alt+o
+`ctrl+shift+o` (same combination on all platforms, including macOS).
 
 ## Execution feedback
 
