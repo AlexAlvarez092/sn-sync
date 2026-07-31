@@ -294,6 +294,57 @@ suite("snCommandRuntime", () => {
 
     assert.strictEqual(runCount, 2);
   });
+
+  test("registerCommandWithStatus allows a nested command invoked via vscode.commands.executeCommand from within a running command", async () => {
+    // Regression test for #107: dispatcher commands like `sn: pull`/`sn: push`
+    // invoke a nested sn-sync command through the real
+    // vscode.commands.executeCommand dispatch (not a captured/mocked
+    // callback) while already holding the lock. The nested command must run
+    // instead of being blocked as "another command is already running".
+    const outerCommandId = "sn-sync.test.nested-lock-outer";
+    const innerCommandId = "sn-sync.test.nested-lock-inner";
+
+    const windowObject = vscode.window as unknown as {
+      showWarningMessage: (message: string) => Thenable<string | undefined>;
+    };
+    const originalShowWarningMessage = windowObject.showWarningMessage;
+    const warnings: string[] = [];
+    windowObject.showWarningMessage = ((message: string) => {
+      warnings.push(message);
+      return Promise.resolve(undefined);
+    }) as typeof windowObject.showWarningMessage;
+
+    let innerRunCount = 0;
+    const disposables: vscode.Disposable[] = [];
+
+    try {
+      registerCommandWithStatus({
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
+        commandId: outerCommandId,
+        task: async () => {
+          await vscode.commands.executeCommand(innerCommandId);
+        },
+      });
+
+      registerCommandWithStatus({
+        context: { subscriptions: disposables } as vscode.ExtensionContext,
+        commandId: innerCommandId,
+        task: async () => {
+          innerRunCount += 1;
+        },
+      });
+
+      await vscode.commands.executeCommand(outerCommandId);
+    } finally {
+      windowObject.showWarningMessage = originalShowWarningMessage;
+      for (const disposable of disposables) {
+        disposable.dispose();
+      }
+    }
+
+    assert.strictEqual(innerRunCount, 1);
+    assert.deepStrictEqual(warnings, []);
+  });
 });
 
 function fakeContext(): vscode.ExtensionContext {
