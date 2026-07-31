@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import * as vscode from "vscode";
 import type { SnCommandErrorContext } from "@shared/models/error.js";
 import { SN_SYNC_MESSAGES } from "@shared/constants/snSyncConstants.js";
@@ -72,25 +73,50 @@ export function runWithCommandStatus<T>(
 // the sync index and local files.
 let isSnSyncCommandRunning = false;
 
+// Some sn-sync commands (e.g. the `sn: pull` / `sn: push` scope dispatchers)
+// intentionally invoke another sn-sync command via
+// `vscode.commands.executeCommand` as part of their own execution, after
+// already holding the lock above. Without tracking this, that inner command
+// would see the lock as held and incorrectly warn the user that "another
+// command is already running" even though it's really the same user-initiated
+// action continuing. AsyncLocalStorage lets nested invocations that happen
+// within the same command's async call chain detect they're already inside
+// the lock and skip the warning/lock re-acquisition, while truly independent
+// (parallel) invocations are still blocked as before.
+const commandLockContext = new AsyncLocalStorage<true>();
+
 export function registerCommandWithStatus(
   options: RegisterCommandWithStatusOptions,
 ): void {
   const disposable = vscode.commands.registerCommand(options.commandId, () => {
-    if (isSnSyncCommandRunning) {
+    const isNestedWithinRunningCommand =
+      commandLockContext.getStore() === true;
+
+    if (isSnSyncCommandRunning && !isNestedWithinRunningCommand) {
       void vscode.window.showWarningMessage(
         SN_SYNC_MESSAGES.COMMAND_ALREADY_RUNNING,
       );
       return Promise.resolve();
     }
 
+    if (isNestedWithinRunningCommand) {
+      // The outer command already owns the lock; run without touching it.
+      return runWithCommandStatus(options.task, {
+        message: options.message,
+        debounceMs: options.debounceMs,
+      });
+    }
+
     isSnSyncCommandRunning = true;
 
-    return runWithCommandStatus(options.task, {
-      message: options.message,
-      debounceMs: options.debounceMs,
-    }).finally(() => {
-      isSnSyncCommandRunning = false;
-    });
+    return commandLockContext.run(true, () =>
+      runWithCommandStatus(options.task, {
+        message: options.message,
+        debounceMs: options.debounceMs,
+      }).finally(() => {
+        isSnSyncCommandRunning = false;
+      }),
+    );
   });
 
   options.context.subscriptions.push(disposable);
