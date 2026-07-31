@@ -55,13 +55,16 @@ class FakeStatusBarRuntime implements SnStatusBarRuntime {
     (...args: unknown[]) => unknown
   >();
   public readonly executedCommands: string[] = [];
+  public lastQuickPickItems: vscode.QuickPickItem[] = [];
 
   private readonly configListeners: Array<
     Listener<vscode.ConfigurationChangeEvent>
   > = [];
   private readonly workspaceListeners: Array<Listener<void>> = [];
   private readonly activeEditorListeners: Array<Listener<void>> = [];
-  private quickPickResult: vscode.QuickPickItem | undefined;
+  private quickPickMode: "cancel" | "byLabel" | "raw" = "cancel";
+  private quickPickLabel = "";
+  private quickPickRawItem: vscode.QuickPickItem | undefined;
 
   public createStatusBarItem(): vscode.StatusBarItem {
     const item = new FakeStatusBarItem();
@@ -85,8 +88,28 @@ class FakeStatusBarRuntime implements SnStatusBarRuntime {
     return Promise.resolve(undefined);
   }
 
-  public showQuickPick(): Thenable<vscode.QuickPickItem | undefined> {
-    return Promise.resolve(this.quickPickResult);
+  public showQuickPick(
+    items: vscode.QuickPickItem[],
+  ): Thenable<vscode.QuickPickItem | undefined> {
+    // Regression coverage for #111: this used to ignore `items` entirely and
+    // return a pre-set fake object, so a bug in the real item-building logic
+    // (wrong label, missing/duplicate command, wrong filtering) would never
+    // be caught. Recording `items` and, in the common "byLabel" case,
+    // resolving the selection *from the real items* ties the fake back to
+    // the actual quick-pick contents the service built.
+    this.lastQuickPickItems = items;
+
+    if (this.quickPickMode === "cancel") {
+      return Promise.resolve(undefined);
+    }
+
+    if (this.quickPickMode === "raw") {
+      return Promise.resolve(this.quickPickRawItem);
+    }
+
+    return Promise.resolve(
+      items.find((item) => item.label === this.quickPickLabel),
+    );
   }
 
   public onDidChangeConfiguration(
@@ -136,8 +159,21 @@ class FakeStatusBarRuntime implements SnStatusBarRuntime {
     return this.activeEditor;
   }
 
-  public setQuickPickResult(item: vscode.QuickPickItem | undefined): void {
-    this.quickPickResult = item;
+  public selectQuickPickItemWithLabel(label: string): void {
+    this.quickPickMode = "byLabel";
+    this.quickPickLabel = label;
+  }
+
+  /**
+   * Forces showQuickPick to resolve with `item` regardless of what was
+   * actually offered. Only meant for exercising the "picked value doesn't
+   * map to a known command" edge case — prefer
+   * `selectQuickPickItemWithLabel` for normal selection so the real offered
+   * items are exercised.
+   */
+  public forceQuickPickResult(item: vscode.QuickPickItem | undefined): void {
+    this.quickPickMode = "raw";
+    this.quickPickRawItem = item;
   }
 
   public triggerConfigChanged(affected = true): void {
@@ -421,9 +457,7 @@ suite("snStatusBarService", () => {
     runtime.config.mode = "minimal";
     runtime.workspaceOpen = true;
     runtime.activeEditor = true;
-    runtime.setQuickPickResult({
-      label: "sn: push",
-    });
+    runtime.selectQuickPickItemWithLabel("sn: push");
 
     const service = new SnStatusBarService(runtime);
 
@@ -435,6 +469,13 @@ suite("snStatusBarService", () => {
 
       await menuCommand!();
 
+      // Asserting on the real items passed to showQuickPick (not a
+      // hand-crafted fake object) confirms the service actually built and
+      // offered a "sn: push" item, closing the #111 blind spot where this
+      // label was previously injected directly rather than verified.
+      assert.ok(
+        runtime.lastQuickPickItems.some((item) => item.label === "sn: push"),
+      );
       assert.deepStrictEqual(runtime.executedCommands, [SN_SYNC_COMMANDS.PUSH]);
     } finally {
       service.dispose();
@@ -466,7 +507,8 @@ suite("snStatusBarService", () => {
     const runtime = new FakeStatusBarRuntime();
     runtime.workspaceOpen = true;
     runtime.activeEditor = true;
-    runtime.setQuickPickResult(undefined);
+    // Default mode is "cancel" (no selection), simulating the user
+    // dismissing the quick pick.
 
     const service = new SnStatusBarService(runtime);
 
@@ -488,7 +530,11 @@ suite("snStatusBarService", () => {
     const runtime = new FakeStatusBarRuntime();
     runtime.workspaceOpen = true;
     runtime.activeEditor = true;
-    runtime.setQuickPickResult({
+    // Simulates a stale/unmapped label that could never actually appear in
+    // the real items list (see forceQuickPickResult docs) — kept as a raw
+    // override since this scenario is deliberately outside the real offered
+    // items.
+    runtime.forceQuickPickResult({
       label: "sn: not-supported",
     });
 

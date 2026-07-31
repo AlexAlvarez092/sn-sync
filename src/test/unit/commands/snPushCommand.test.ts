@@ -198,6 +198,43 @@ suite("snPushCommand", () => {
 
     assert.deepStrictEqual(executedCommands, [SN_SYNC_COMMANDS.PUSH_MODIFIED]);
   });
+
+  // Regression coverage for #111: the tests above only assert that the right
+  // command *string* was passed to a mocked executeCommand — they never let
+  // the real VS Code command dispatch run, so a bug in the dispatched
+  // command itself (or in how it's registered/wired) would not be caught.
+  // This test registers the actual nested push commands via the real
+  // vscode.commands.registerCommand/executeCommand path and asserts each one
+  // genuinely runs when selected from the scope quick pick.
+  for (const [index, expected] of [
+    SN_SYNC_COMMANDS.PUSH_MODIFIED,
+    SN_SYNC_COMMANDS.PUSH_CURRENT,
+    SN_SYNC_COMMANDS.PUSH_REPORT,
+  ].entries()) {
+    test(`real dispatch executes the actual "${expected}" command when selected`, async () => {
+      let nestedRunCount = 0;
+      const disposable = vscode.commands.registerCommand(expected, () => {
+        nestedRunCount += 1;
+      });
+
+      try {
+        await runSnPushCommand({
+          getWorkspaceFolderUri: () => vscode.Uri.file("/tmp/ws"),
+          showErrorMessage: async () => undefined,
+          showInformationMessage: async () => undefined,
+          showQuickPick: <T extends vscode.QuickPickItem>(
+            items: readonly T[],
+          ) => Promise.resolve(items[index]),
+          executeCommand: (command: string) =>
+            vscode.commands.executeCommand(command),
+        });
+      } finally {
+        disposable.dispose();
+      }
+
+      assert.strictEqual(nestedRunCount, 1);
+    });
+  }
 });
 
 function withPatchedRegisterCommand(run: () => void): void {
