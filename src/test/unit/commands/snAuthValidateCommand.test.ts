@@ -14,10 +14,12 @@ suite("snAuthValidateCommand", () => {
       subscriptions: [] as vscode.Disposable[],
     } as unknown as vscode.ExtensionContext;
 
-    registerSnAuthValidateCommand(context);
+    withPatchedRegisterCommand(() => {
+      registerSnAuthValidateCommand(context);
 
-    assert.strictEqual(context.subscriptions.length, 1);
-    context.subscriptions[0].dispose();
+      assert.strictEqual(context.subscriptions.length, 1);
+      context.subscriptions[0].dispose();
+    });
   });
 
   test("register callback executes command with default runtime", async () => {
@@ -236,6 +238,27 @@ async function withPatchedWindowMethods(
   } finally {
     windowObject.showErrorMessage = originalShowErrorMessage;
     windowObject.showInformationMessage = originalShowInformationMessage;
+  }
+}
+
+function withPatchedRegisterCommand(run: () => void): void {
+  const commandsObject = vscode.commands as unknown as {
+    registerCommand: (
+      command: string,
+      callback: (...args: unknown[]) => unknown,
+    ) => vscode.Disposable;
+  };
+  const originalRegisterCommand = commandsObject.registerCommand;
+
+  commandsObject.registerCommand = (
+    _command: string,
+    _callback: (...args: unknown[]) => unknown,
+  ) => new vscode.Disposable(() => undefined);
+
+  try {
+    run();
+  } finally {
+    commandsObject.registerCommand = originalRegisterCommand;
   }
 }
 
