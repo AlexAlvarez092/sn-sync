@@ -10,8 +10,7 @@ Provide a single pull entry point that lets users choose pull scope, mirroring t
 
 ## Default shortcut
 
-- macOS: `cmd+alt+p`
-- Windows/Linux: `ctrl+alt+p`
+None. Use the Command Palette. (Note: `sn-sync.pull-current` has its own shortcut — see `sn-pull-current.md`.)
 
 ## Scope selector
 

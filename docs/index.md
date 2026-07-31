@@ -44,6 +44,6 @@ No browser switching. No copy-paste. Just your editor.
 
 ## Requirements
 
-- VS Code 1.80 or later
+- VS Code 1.120 or later
 - Access to a ServiceNow instance
 - User account with permission to read/write the script tables you want to sync

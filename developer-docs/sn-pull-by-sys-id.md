@@ -10,8 +10,7 @@ Execute a targeted pull for a single ServiceNow record (by sys_id), using a tabl
 
 ## Default shortcut
 
-- macOS: `cmd+alt+shift+p`
-- Windows/Linux: `ctrl+alt+shift+p`
+None. Use the Command Palette.
 
 ## When to use it
 

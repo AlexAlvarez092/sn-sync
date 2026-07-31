@@ -8,6 +8,10 @@
 
 Pull the ServiceNow record associated with the current indexed file.
 
+## Default shortcut
+
+`ctrl+shift+c ctrl+shift+down` (same combination on all platforms, including macOS).
+
 ## When to use it
 
 - Refresh only the current file's record context.

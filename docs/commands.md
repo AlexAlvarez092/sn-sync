@@ -20,17 +20,21 @@ All sn-sync commands are available from the VS Code Command Palette (`Cmd+Shift+
 
 ## Quick reference
 
-| Command | Description | Shortcut (macOS) | Shortcut (Win/Linux) |
-|---------|-------------|------------------|----------------------|
-| `sn: init` | Initialise workspace | — | — |
-| `sn: auth` | Configure or validate auth | — | — |
-| `sn: pull` | Pull records (scope selector) | `Cmd+Alt+P` | `Ctrl+Alt+P` |
-| `sn: pull current` | Re-pull the active file | — | — |
-| `sn: pull by sys_id` | Pull a record by sys_id | `Cmd+Alt+Shift+P` | `Ctrl+Alt+Shift+P` |
-| `sn: push` | Push changes (scope selector) | `Cmd+Alt+U` | `Ctrl+Alt+U` |
-| `sn: run background script` | Execute script in ServiceNow | — | — |
-| `sn: open current in instance` | Open active file in browser | `Cmd+Alt+O` | `Ctrl+Alt+O` |
-| `sn: reset` | Reset auth or sync index | — | — |
+| Command | Description | Shortcut |
+|---------|-------------|----------|
+| `sn: init` | Initialise workspace | — |
+| `sn: auth` | Configure or validate auth | — |
+| `sn: pull` | Pull records (scope selector) | — |
+| `sn: pull current` | Re-pull the active file | `Ctrl+Shift+C Ctrl+Shift+Down` |
+| `sn: pull by sys_id` | Pull a record by sys_id | — |
+| `sn: push` | Push changes (scope selector) | — |
+| `sn: push current` | Re-push the active file | `Ctrl+Shift+C Ctrl+Shift+Up` |
+| `sn: run background script` | Execute script in ServiceNow | — |
+| `sn: open current in instance` | Open active file in browser | `Ctrl+Shift+O` |
+| `sn: reset` | Reset auth or sync index | — |
+
+{: .note }
+> Shortcuts use the same key combination on all platforms (including macOS) — `Ctrl` here is the physical Ctrl key, not `Cmd`.
 
 ---
 

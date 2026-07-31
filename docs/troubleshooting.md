@@ -83,6 +83,21 @@ The diagnostics channel logs structured entries with the error code, command, ca
 
 ---
 
+### "another command is already running" warning appears unexpectedly
+
+**Cause:** Only one sn-sync command can run at a time — this is intentional, to avoid concurrent reads/writes to the sync index and local files. If you see this warning, either:
+
+- Another sn-sync command is genuinely still running (for example, an input box is still open and waiting for your response — it will not close on its own if you click away).
+- You are running an old, cached build of the extension that predates a fix to this lock (see below).
+
+**Fix:**
+
+1. Check for any pending sn-sync prompt (input box or quick pick) still open in VS Code and respond to it or press `Escape` to cancel it — the lock is only released once that prompt is answered.
+2. If no prompt is open and the warning still appears, reload the VS Code window (`Cmd/Ctrl+Shift+P` → **Developer: Reload Window**) to rule out a stuck extension host state.
+3. If the warning appears every time you use `sn: pull` or `sn: push` (the scope-selector commands) even with nothing else running, confirm your installed sn-sync version is `0.1.4` or later, which fixes a self-blocking bug in these dispatcher commands.
+
+---
+
 ### Index is out of sync / push behaves unexpectedly
 
 **Cause:** The sync index no longer reflects the actual state of local files.

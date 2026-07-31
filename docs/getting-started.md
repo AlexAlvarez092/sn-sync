@@ -98,12 +98,13 @@ Edit the pulled files locally. When ready, run **sn: push** and choose:
 
 ## Keyboard shortcuts
 
-| Action | macOS | Windows / Linux |
-|--------|-------|-----------------|
-| Pull (scope selector) | `Cmd+Alt+P` | `Ctrl+Alt+P` |
-| Pull by sys_id | `Cmd+Alt+Shift+P` | `Ctrl+Alt+Shift+P` |
-| Push (scope selector) | `Cmd+Alt+U` | `Ctrl+Alt+U` |
-| Open active file in instance | `Cmd+Alt+O` | `Ctrl+Alt+O` |
+| Action | Shortcut (all platforms) |
+|--------|--------------------------|
+| Pull current (re-pull active file) | `Ctrl+Shift+C Ctrl+Shift+Down` |
+| Push current (re-push active file) | `Ctrl+Shift+C Ctrl+Shift+Up` |
+| Open active file in instance | `Ctrl+Shift+O` |
+
+These use the same key combination on all platforms (including macOS) — `Ctrl` here is the physical Ctrl key, not `Cmd`. The scope-selector commands (`sn: pull`, `sn: push`) have no default shortcut; use the Command Palette.
 
 You can override or remove these in VS Code Keyboard Shortcuts (`Cmd+K Cmd+S`).
 

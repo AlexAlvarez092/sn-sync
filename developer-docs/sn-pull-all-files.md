@@ -10,8 +10,7 @@ Download configured records/scripts from ServiceNow into the local filesystem an
 
 ## Default shortcut
 
-- macOS: `cmd+alt+p`
-- Windows/Linux: `ctrl+alt+p`
+None. Use the Command Palette.
 
 ## Primary use cases
 
